@@ -1,0 +1,285 @@
+import type { Invoice, PaymentSummary } from '../../api/invoices';
+import { Card } from '../ui/Card';
+
+const fmt = (n: number) =>
+  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const fmtShort = (n: number) =>
+  n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${fmt(n)}`;
+
+/**
+ * Flatten every payment across every invoice.
+ * Falls back to `paidAt` + `amount` for invoices that have no payments
+ * array loaded (e.g. when `includePayments=false` on the list call) — this
+ * keeps the chart meaningful during the transition and degrades gracefully.
+ */
+function allPayments(invoices: Invoice[]): { date: string; amount: number }[] {
+  const out: { date: string; amount: number }[] = [];
+
+  for (const inv of invoices) {
+    if (inv.payments && inv.payments.length > 0) {
+      for (const p of inv.payments) {
+        out.push({ date: p.detectedAt, amount: p.amount });
+      }
+    } else if (inv.status === 'paid' && inv.paidAt && inv.amountPaid > 0) {
+      // Fallback: invoice marked paid without an expanded payments list.
+      out.push({ date: inv.paidAt, amount: inv.amountPaid });
+    } else if (inv.amountPaid > 0 && inv.createdAt) {
+      // Fallback for partial paid without payments array.
+      out.push({ date: inv.createdAt, amount: inv.amountPaid });
+    }
+  }
+
+  return out;
+}
+
+// ── Chart 1: Last 7 days received ─────────────────────────────────────────
+export function Last7DaysChart({ invoices }: { invoices: Invoice[] }) {
+  const payments = allPayments(invoices);
+
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return d;
+  });
+
+  const daily = days.map((d) =>
+    payments
+      .filter((p) => new Date(p.date).toDateString() === d.toDateString())
+      .reduce((s, p) => s + p.amount, 0),
+  );
+
+  const max = Math.max(...daily, 1);
+  const hasAny = daily.some((a) => a > 0);
+  const total = daily.reduce((s, a) => s + a, 0);
+
+  return (
+    <Card>
+      <div className="mb-6 flex items-baseline justify-between">
+        <h2 className="text-sm font-medium">Last 7 days received</h2>
+        {hasAny && (
+          <span className="font-mono text-xs tabular text-text-muted">
+            {fmt(total)} total
+          </span>
+        )}
+      </div>
+
+      {!hasAny ? (
+        <p className="text-sm text-text-muted">
+          No payments in the last 7 days. Share a payment link to see activity here.
+        </p>
+      ) : (
+        <div className="flex h-32 items-end gap-2">
+          {daily.map((amount, i) => {
+            const pct = (amount / max) * 100;
+            return (
+              <div key={i} className="flex flex-1 flex-col items-center gap-2">
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-sm bg-accent"
+                    style={{ height: `${Math.max(pct, 3)}%` }}
+                    title={`${days[i].toLocaleDateString('en-US', { weekday: 'long' })}: ${fmt(amount)}`}
+                  />
+                </div>
+                <span className="text-xs text-text-muted">
+                  {days[i].toLocaleDateString('en-US', { weekday: 'short' })}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Chart 2: Invoice status distribution ──────────────────────────────────
+export function StatusChart({ invoices }: { invoices: Invoice[] }) {
+  const paid = invoices.filter((i) => i.status === 'paid').length;
+  const partial = invoices.filter((i) => i.status === 'partiallypaid').length;
+  const pending = invoices.filter((i) => i.status === 'pending').length;
+  const expired = invoices.filter((i) => i.status === 'expired').length;
+  const total = invoices.length;
+
+  if (total === 0) {
+    return (
+      <Card>
+        <h2 className="mb-6 text-sm font-medium">Invoice status</h2>
+        <p className="text-sm text-text-muted">No invoices yet.</p>
+      </Card>
+    );
+  }
+
+  const segments = [
+    { label: 'Paid', count: paid, cls: 'bg-success' },
+    { label: 'Partially paid', count: partial, cls: 'bg-accent' },
+    { label: 'Pending', count: pending, cls: 'bg-text-muted' },
+    { label: 'Expired', count: expired, cls: 'bg-danger' },
+  ].filter((s) => s.count > 0);
+
+  return (
+    <Card>
+      <h2 className="mb-6 text-sm font-medium">Invoice status</h2>
+
+      <div className="mb-6 flex h-3 w-full overflow-hidden rounded-sm bg-bg">
+        {segments.map((s) => (
+          <div
+            key={s.label}
+            className={s.cls}
+            style={{ width: `${(s.count / total) * 100}%` }}
+            title={`${s.label}: ${s.count}`}
+          />
+        ))}
+      </div>
+
+      <dl className="flex flex-col gap-2 text-sm">
+        {segments.map((s) => (
+          <div key={s.label} className="flex items-baseline justify-between">
+            <dt className="flex items-center gap-2">
+              <span className={`inline-block h-2 w-2 rounded-sm ${s.cls}`} />
+              <span className="text-text-muted">{s.label}</span>
+            </dt>
+            <dd className="font-mono tabular">
+              {s.count}
+              <span className="ml-2 text-xs text-text-muted">
+                {Math.round((s.count / total) * 100)}%
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+// ── Chart 3: Monthly revenue (last 6 months) ──────────────────────────────
+export function MonthlyChart({ invoices }: { invoices: Invoice[] }) {
+  const payments = allPayments(invoices);
+
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+    const amount = payments
+      .filter((p) => {
+        const pd = new Date(p.date);
+        return pd.getFullYear() === d.getFullYear() && pd.getMonth() === d.getMonth();
+      })
+      .reduce((s, p) => s + p.amount, 0);
+    return {
+      key: `${d.getFullYear()}-${d.getMonth()}`,
+      label: d.toLocaleDateString('en-US', { month: 'short' }),
+      amount,
+    };
+  });
+
+  const max = Math.max(...months.map((m) => m.amount), 1);
+  const hasAny = months.some((m) => m.amount > 0);
+  const total = months.reduce((s, m) => s + m.amount, 0);
+
+  return (
+    <Card>
+      <div className="mb-6 flex items-baseline justify-between">
+        <h2 className="text-sm font-medium">Monthly revenue, last 6 months</h2>
+        {hasAny && (
+          <span className="font-mono text-xs tabular text-text-muted">
+            {fmt(total)} total
+          </span>
+        )}
+      </div>
+
+      {!hasAny ? (
+        <p className="text-sm text-text-muted">No payments in the last 6 months.</p>
+      ) : (
+        <div className="flex h-32 items-end gap-3">
+          {months.map((m) => {
+            const pct = (m.amount / max) * 100;
+            return (
+              <div key={m.key} className="flex flex-1 flex-col items-center gap-2">
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-sm bg-accent"
+                    style={{ height: `${Math.max(pct, 3)}%` }}
+                    title={`${m.label}: ${fmt(m.amount)}`}
+                  />
+                </div>
+                <span className="text-xs text-text-muted">{m.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Chart 4: Top clients by revenue ───────────────────────────────────────
+export function TopClientsChart({ invoices }: { invoices: Invoice[] }) {
+  // Sum amountPaid per client — reflects real money received, not invoiced.
+  const byClient = new Map<string, number>();
+  for (const inv of invoices) {
+    if (inv.amountPaid <= 0) continue;
+    byClient.set(inv.clientRef, (byClient.get(inv.clientRef) ?? 0) + inv.amountPaid);
+  }
+
+  const top = Array.from(byClient.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  const max = top[0]?.[1] ?? 1;
+
+  return (
+    <Card>
+      <h2 className="mb-6 text-sm font-medium">Top clients by revenue</h2>
+
+      {top.length === 0 ? (
+        <p className="text-sm text-text-muted">No payments yet.</p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {top.map(([name, amount]) => (
+            <div key={name}>
+              <div className="mb-1 flex items-baseline justify-between text-sm">
+                <span className="font-medium">{name}</span>
+                <span className="font-mono tabular text-text-muted">
+                  {fmtShort(amount)}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-sm bg-bg">
+                <div
+                  className="h-full rounded-sm bg-accent"
+                  style={{ width: `${(amount / max) * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Optional: payments activity strip (small, no-chart numbers) ──────────
+export function PaymentsSummaryStrip({ invoices }: { invoices: Invoice[] }) {
+  const payments: PaymentSummary[] = invoices.flatMap((i) => i.payments ?? []);
+  const totalReceived = payments.reduce((s, p) => s + p.amount, 0);
+  const paymentCount = payments.length;
+
+  if (paymentCount === 0) return null;
+
+  return (
+    <Card className="mb-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <div>
+          <p className="text-xs text-text-muted">Payments received</p>
+          <p className="mt-1 font-mono text-2xl tabular">
+            {fmt(totalReceived)}{' '}
+            <span className="text-base text-text-muted">USDC</span>
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-text-muted">Transactions</p>
+          <p className="mt-1 font-mono text-2xl tabular">{paymentCount}</p>
+        </div>
+      </div>
+    </Card>
+  );
+}

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SafeBill.Api/SafeBill.Api.csproj" />
+    <Project Path="src/SafeBill.Application/SafeBill.Application.csproj" />
+    <Project Path="src/SafeBill.Infrastructure/SafeBill.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SafeBill.IntegrationTests/SafeBill.IntegrationTests.csproj" />
+    <Project Path="tests/SafeBill.UnitTests/SafeBill.UnitTests.csproj" />
+  </Folder>
+</Solution>

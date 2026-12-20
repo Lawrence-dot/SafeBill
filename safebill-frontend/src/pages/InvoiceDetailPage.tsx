@@ -1,0 +1,658 @@
+import { useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  invoicesApi,
+  downloadInvoicePdf,
+  type Invoice,
+  type PaymentSummary,
+} from '../api/invoices';
+import { receiptsApi, type Receipt } from '../api/receipts';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Spinner } from '../components/ui/Spinner';
+import { StatusBadge } from '../components/ui/Badge';
+import { Redaction } from '../components/ui/Redaction';
+import { EmailPromptModal } from '../components/ui/EmailPromptModal';
+import { ReceiptCard } from '../components/invoices/ReceiptCard';
+import { GenerateReceiptForm } from '../components/invoices/GenerateReceiptForm';
+import { buildPaymentUri, explorerAddressUrl, explorerTxUrl } from '../api/paymenturi';
+type View = 'private' | 'public';
+
+export function InvoiceDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [view, setView] = useState<View>('private');
+  const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [generatingFor, setGeneratingFor] = useState<string | null>(null);
+
+  // Email state
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailSubmitting, setEmailSubmitting] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailSuccess, setEmailSuccess] = useState<string | null>(null);
+
+  const { data: invoice, isLoading, isError } = useQuery<Invoice>({
+    queryKey: ['invoice', id],
+    queryFn: () => invoicesApi.get(id!),
+    enabled: !!id,
+    refetchInterval: (query) => {
+      const s = query.state.data?.status;
+      return s === 'pending' || s === 'partiallypaid' ? 5000 : false;
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (payload: { clientRef?: string; memo?: string | null }) =>
+      invoicesApi.update(id!, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoice', id] });
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      setEditing(false);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => invoicesApi.remove(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      navigate('/app/invoices');
+    },
+  });
+
+  const generateReceiptMutation = useMutation({
+    mutationFn: (payload: {
+      paymentEventId: string;
+      issuerName: string;
+      notes: string | null;
+    }) => receiptsApi.generate(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoice', id] });
+      queryClient.invalidateQueries({ queryKey: ['receipts'] });
+      setGeneratingFor(null);
+    },
+  });
+
+  if (isLoading) return <Spinner />;
+  if (isError || !invoice) {
+    return (
+      <div className="max-w-2xl">
+        <h1 className="text-2xl font-medium tracking-tight">Invoice not found</h1>
+        <p className="mt-2 text-sm text-text-muted">
+          This invoice may have been deleted or belongs to a different account.
+        </p>
+        <Link to="/app/invoices" className="mt-4 inline-block text-sm text-text underline">
+          Back to invoices
+        </Link>
+      </div>
+    );
+  }
+
+  const isPublic = view === 'public';
+  const payments = invoice.payments ?? [];
+  const remaining = Math.max(invoice.amount - invoice.amountPaid, 0);
+  const isFullyPaid = invoice.status === 'paid';
+  const paymentUri = buildPaymentUri(invoice.linkId, invoice.currency, remaining || invoice.amount);
+
+  const fmt = (n: number) =>
+    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const progressPct = invoice.amount > 0
+    ? Math.min((invoice.amountPaid / invoice.amount) * 100, 100)
+    : 0;
+
+  async function copyAddress() {
+    if (!invoice) return;
+    try {
+      await navigator.clipboard.writeText(invoice.linkId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // clipboard unavailable — silently ignore
+    }
+  }
+
+  async function handleEmailSubmit(toEmail: string) {
+    if (!invoice) return;
+    setEmailSubmitting(true);
+    setEmailError(null);
+    try {
+      await invoicesApi.email(invoice.id, toEmail);
+      setEmailSuccess(`Invoice emailed to ${toEmail}`);
+      setEmailModalOpen(false);
+      setTimeout(() => setEmailSuccess(null), 5000);
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 401) setEmailError('Your session expired. Sign in again.');
+      else if (status === 404) setEmailError('Invoice not found.');
+      else if (status === 400) setEmailError('That email address was rejected.');
+      else if (status === 502 || status === 503) setEmailError('Email service is temporarily down.');
+      else setEmailError(err instanceof Error ? err.message : 'Could not send email.');
+    } finally {
+      setEmailSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="max-w-5xl">
+      <div className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
+        <Link
+          to="/app/invoices"
+          className="mb-4 inline-block text-sm text-text-muted hover:text-text"
+        >
+          ← All invoices
+        </Link>
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-medium tracking-tight">
+              Invoice <span className="font-mono text-text-muted">#{invoice.id.slice(0, 8)}</span>
+            </h1>
+            {invoice.memo && <p className="mt-1 text-base">{invoice.memo}</p>}
+            <p className="mt-1 text-sm text-text-muted">
+              Created {new Date(invoice.createdAt).toLocaleString()}
+            </p>
+          </div>
+          <StatusBadge status={invoice.status} />
+        </header>
+      </div>
+
+      <div
+        role="group"
+        aria-label="Invoice view"
+        className="mb-6 inline-flex rounded-sm bg-surface p-1"
+      >
+        <button
+          onClick={() => setView('private')}
+          aria-pressed={!isPublic}
+          className={`rounded-sm px-4 py-2 text-sm transition-colors duration-150 cursor-pointer ${
+            !isPublic ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
+          }`}
+        >
+          Your view
+        </button>
+        <button
+          onClick={() => setView('public')}
+          aria-pressed={isPublic}
+          className={`rounded-sm px-4 py-2 text-sm transition-colors duration-150 cursor-pointer ${
+            isPublic ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
+          }`}
+        >
+          Public view
+        </button>
+      </div>
+
+      <p className="mb-8 max-w-2xl text-sm text-text-muted">
+        {isPublic
+          ? 'What a block explorer and your client see. Client name, amount and description are not on chain.'
+          : 'What you see as the freelancer. Your client only ever sees the vault address.'}
+      </p>
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_360px]">
+        {/* Left column */}
+        <div className="flex flex-col gap-6">
+          <Card>
+            <h2 className="mb-4 text-sm font-medium">Details</h2>
+
+            {editing ? (
+              <EditForm
+                invoice={invoice}
+                onSubmit={(payload) => updateMutation.mutate(payload)}
+                onCancel={() => setEditing(false)}
+                submitting={updateMutation.isPending}
+              />
+            ) : (
+              <dl className="flex flex-col gap-4">
+                <Row label="Client" hidden={isPublic}>{invoice.clientRef}</Row>
+                <Row label="Amount" hidden={isPublic}>
+                  <span className="font-mono tabular">
+                    {fmt(invoice.amount)} {invoice.currency}
+                  </span>
+                </Row>
+                <Row label="Description" hidden={isPublic}>
+                  {invoice.memo ?? <span className="text-text-muted">—</span>}
+                </Row>
+                <Row label="Vault address" hidden={false}>
+                  <span className="font-mono text-xs break-all">{invoice.linkId}</span>
+                </Row>
+                {invoice.paidAt && (
+                  <Row label="Fully paid" hidden={isPublic}>
+                    <span className="font-mono tabular">
+                      {new Date(invoice.paidAt).toLocaleString()}
+                    </span>
+                  </Row>
+                )}
+              </dl>
+            )}
+
+            {!editing && !isPublic && (
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Button variant="ghost" onClick={() => setEditing(true)}>Edit</Button>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    downloadInvoicePdf(invoice.id, `invoice-${invoice.id.slice(0, 8)}.pdf`)
+                  }
+                >
+                  Download PDF
+                </Button>
+                <Button variant="ghost" onClick={() => setEmailModalOpen(true)}>
+                  Email invoice
+                </Button>
+                {(invoice.status === 'pending' || invoice.status === 'partiallypaid') && (
+                  <Button
+                    variant="danger"
+                    loading={deleteMutation.isPending}
+                    onClick={() => {
+                      if (window.confirm('Delete this invoice? This cannot be undone.')) {
+                        deleteMutation.mutate();
+                      }
+                    }}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {emailSuccess && (
+              <div className="mt-4 rounded-sm border border-success bg-success/10 px-3 py-2 text-sm text-success">
+                {emailSuccess}
+              </div>
+            )}
+          </Card>
+
+          {/* Progress */}
+          <Card>
+            <h2 className="mb-2 text-sm font-medium">Payment progress</h2>
+            <div className="mb-4 flex items-baseline justify-between">
+              <span className="font-mono text-lg tabular">
+                {fmt(invoice.amountPaid)}{' '}
+                <span className="text-text-muted">/ {fmt(invoice.amount)} {invoice.currency}</span>
+              </span>
+              <span className="font-mono text-xs tabular text-text-muted">
+                {progressPct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-sm bg-bg">
+              <div
+                className={`h-full rounded-sm ${isFullyPaid ? 'bg-success' : 'bg-accent'}`}
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            {!isFullyPaid && remaining > 0 && (
+              <p className="mt-3 text-xs text-text-muted">
+                {fmt(remaining)} {invoice.currency} remaining
+              </p>
+            )}
+          </Card>
+
+          {!isFullyPaid && (
+            <Card>
+              <h2 className="mb-2 text-sm font-medium">Vault address</h2>
+              <p className="mb-4 text-xs text-text-muted">
+                This is the one-time receive address Hinkal created for this invoice.
+                The client can send the full amount or partial payments — each lands
+                in your private balance.
+              </p>
+              <div className="flex items-center gap-3">
+                <code className="flex-1 break-all rounded-sm bg-bg px-3 py-2 font-mono text-xs text-text">
+                  {invoice.linkId}
+                </code>
+                <Button variant="ghost" onClick={copyAddress}>
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+              </div>
+              <a
+                href={explorerAddressUrl(invoice.linkId)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-block text-xs text-text-muted hover:text-text underline"
+              >
+                View on explorer ↗
+              </a>
+            </Card>
+          )}
+        </div>
+
+        {/* Right column */}
+        <div className="flex flex-col gap-6">
+          {!isFullyPaid && (
+            <Card>
+              <h2 className="mb-4 text-sm font-medium">
+                {remaining < invoice.amount ? 'Pay remaining' : 'Client pays'}
+              </h2>
+              <div className="flex flex-col items-center">
+                <div className="rounded-md bg-bnb-softLight p-4">
+                  <QRCodeSVG value={paymentUri} size={220} />
+                </div>
+                <p className="mt-4 text-center text-xs text-text-muted">
+                  Scan with any wallet. Pre-filled for {fmt(remaining || invoice.amount)}{' '}
+                  {invoice.currency} to the vault address.
+                </p>
+              </div>
+            </Card>
+          )}
+
+          {isFullyPaid && (
+            <SettlementReceiptBlock invoiceId={invoice.id} invoice={invoice} />
+          )}
+
+          {payments.length > 0 && (
+            <div className="flex flex-col gap-4">
+              <h2 className="text-sm font-medium">
+                Payments ({payments.length})
+              </h2>
+              {payments.map((p) => (
+                <PaymentRow
+                  key={p.id}
+                  payment={p}
+                  invoice={invoice}
+                  generatingFor={generatingFor}
+                  setGeneratingFor={setGeneratingFor}
+                  generateMutation={generateReceiptMutation}
+                />
+              ))}
+            </div>
+          )}
+
+          {payments.length === 0 && !isFullyPaid && (
+            <Card>
+              <p className="text-xs text-text-muted">
+                This invoice is <strong className="text-text">pending</strong>.
+                Status updates automatically when a payment to the vault address
+                is detected on chain. Partial payments are supported — the invoice
+                becomes <strong className="text-text">paid</strong> once the total
+                matches the amount.
+              </p>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <EmailPromptModal
+        open={emailModalOpen}
+        onClose={() => {
+          setEmailModalOpen(false);
+          setEmailError(null);
+        }}
+        title="Email invoice"
+        description="Send a PDF copy of this invoice to your client."
+        onSubmit={handleEmailSubmit}
+        submitting={emailSubmitting}
+        error={emailError}
+      />
+    </div>
+  );
+}
+
+// ── Settlement receipt block ─────────────────────────────────────────────
+function SettlementReceiptBlock({
+  invoiceId,
+  invoice,
+}: {
+  invoiceId: string;
+  invoice: Invoice;
+}) {
+  const queryClient = useQueryClient();
+  const [generating, setGenerating] = useState(false);
+
+  const { data: settlement, isLoading } = useQuery<Receipt | null>({
+    queryKey: ['settlement-receipt', invoiceId],
+    queryFn: async () => {
+      try {
+        return await receiptsApi.getSettlementByInvoice(invoiceId);
+      } catch (e: unknown) {
+        const status = (e as { response?: { status?: number } })?.response?.status;
+        if (status === 404) return null;
+        throw e;
+      }
+    },
+    retry: false,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: (payload: { issuerName: string; notes: string | null }) =>
+      receiptsApi.generateSettlement(invoiceId, payload),
+    onSuccess: (created) => {
+      queryClient.setQueryData(['settlement-receipt', invoiceId], created);
+      queryClient.invalidateQueries({ queryKey: ['receipts'] });
+      setGenerating(false);
+    },
+  });
+
+  if (isLoading) return null;
+
+  if (settlement) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-medium">Full payment receipt</h2>
+        <ReceiptCard receipt={settlement} />
+        <div className="no-print flex flex-wrap gap-2">
+          <Link
+            to={`/app/receipts/${settlement.id}`}
+            className="text-xs text-text-muted hover:text-text self-center"
+          >
+            View receipt →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (generating) {
+    return (
+      <Card>
+        <h2 className="mb-4 text-sm font-medium">Generate full payment receipt</h2>
+        <p className="mb-6 text-xs text-text-muted">
+          This receipt covers the full invoice ({invoice.currency}{' '}
+          {invoice.amount.toFixed(2)}) and lists every payment made toward it.
+        </p>
+        <GenerateReceiptForm
+          onSubmit={(payload) => generateMutation.mutate(payload)}
+          onCancel={() => setGenerating(false)}
+          submitting={generateMutation.isPending}
+        />
+        {generateMutation.isError && (
+          <p role="alert" className="mt-4 text-sm text-danger">
+            {generateMutation.error instanceof Error
+              ? generateMutation.error.message
+              : 'Could not generate settlement receipt.'}
+          </p>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <h2 className="mb-2 text-sm font-medium">Full payment receipt</h2>
+      <p className="mb-4 text-xs text-text-muted">
+        This invoice is fully paid. Generate a settlement receipt covering all{' '}
+        {(invoice.payments ?? []).length} payment(s).
+      </p>
+      <Button onClick={() => setGenerating(true)}>
+        Generate settlement receipt
+      </Button>
+    </Card>
+  );
+}
+
+// ── Payment row ──────────────────────────────────────────────────────────
+function PaymentRow({
+  payment,
+  invoice,
+  generatingFor,
+  setGeneratingFor,
+  generateMutation,
+}: {
+  payment: PaymentSummary;
+  invoice: Invoice;
+  generatingFor: string | null;
+  setGeneratingFor: (id: string | null) => void;
+  generateMutation: ReturnType<typeof useMutation<Receipt, Error, any>>;
+}) {
+  const { data: receipt, isLoading } = useQuery<Receipt | null>({
+    queryKey: ['receipt', payment.receiptId ?? 'none', payment.id],
+    queryFn: async () => {
+      if (!payment.receiptId) return null;
+      return receiptsApi.get(payment.receiptId);
+    },
+    enabled: !!payment.receiptId,
+  });
+
+  const fmt = (n: number) =>
+    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const isGenerating = generatingFor === payment.id;
+
+  if (payment.receiptId && isLoading) {
+    return (
+      <Card>
+        <p className="text-xs text-text-muted">Loading receipt…</p>
+      </Card>
+    );
+  }
+
+  if (payment.receiptId && receipt) {
+    return (
+      <div className="flex flex-col gap-3">
+        <ReceiptCard receipt={receipt} />
+        <div className="no-print flex flex-wrap gap-2">
+          <Link
+            to={`/app/receipts/${receipt.id}`}
+            className="text-xs text-text-muted hover:text-text self-center"
+          >
+            View receipt →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (isGenerating) {
+    return (
+      <Card>
+        <h3 className="mb-4 text-sm font-medium">
+          Receipt for {fmt(payment.amount)} {invoice.currency}
+        </h3>
+        <GenerateReceiptForm
+          onSubmit={(payload) =>
+            generateMutation.mutate({
+              paymentEventId: payment.id,
+              ...payload,
+            })
+          }
+          onCancel={() => setGeneratingFor(null)}
+          submitting={generateMutation.isPending}
+        />
+        {generateMutation.isError && (
+          <p role="alert" className="mt-4 text-sm text-danger">
+            {generateMutation.error instanceof Error
+              ? generateMutation.error.message
+              : 'Could not generate receipt.'}
+          </p>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <div className="mb-3 flex items-baseline justify-between">
+        <span className="font-mono tabular text-lg">
+          {fmt(payment.amount)} {invoice.currency}
+        </span>
+        <span className="text-xs text-text-muted">
+          {new Date(payment.detectedAt).toLocaleString()}
+        </span>
+      </div>
+      <a
+        href={explorerTxUrl(payment.txHash)}
+        target="_blank"
+        rel="noreferrer"
+        className="mb-4 block break-all font-mono text-xs text-text-muted hover:text-accent"
+      >
+        {payment.txHash} ↗
+      </a>
+      <Button onClick={() => setGeneratingFor(payment.id)}>
+        Generate receipt
+      </Button>
+    </Card>
+  );
+}
+
+// ── Row helper ───────────────────────────────────────────────────────────
+function Row({
+  label,
+  hidden,
+  children,
+}: {
+  label: string;
+  hidden: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-sm text-text-muted">{label}</dt>
+      <dd className="text-right text-sm">
+        {hidden ? <Redaction width="8rem" /> : children}
+      </dd>
+    </div>
+  );
+}
+
+// ── Edit form ────────────────────────────────────────────────────────────
+function EditForm({
+  invoice,
+  onSubmit,
+  onCancel,
+  submitting,
+}: {
+  invoice: Invoice;
+  onSubmit: (payload: { clientRef?: string; memo?: string | null }) => void;
+  onCancel: () => void;
+  submitting: boolean;
+}) {
+  const [clientRef, setClientRef] = useState(invoice.clientRef);
+  const [memo, setMemo] = useState(invoice.memo ?? '');
+  const [descError, setDescError] = useState<string | null>(null);
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!memo.trim()) {
+          setDescError('Description is required');
+          return;
+        }
+        setDescError(null);
+        onSubmit({ clientRef, memo });
+      }}
+      className="flex flex-col gap-4"
+    >
+      <Input
+        id="edit-client"
+        label="Client name"
+        value={clientRef}
+        onChange={(e) => setClientRef(e.target.value)}
+      />
+      <Input
+        id="edit-memo"
+        label="Description"
+        placeholder="Logo design — Q1"
+        value={memo}
+        onChange={(e) => setMemo(e.target.value)}
+        error={descError ?? undefined}
+      />
+      <div className="flex gap-2">
+        <Button type="submit" loading={submitting}>Save</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+      </div>
+    </form>
+  );
+}

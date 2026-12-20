@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { Input } from '../ui/Input';
+import { Button } from '../ui/Button';
+import { loadSettings } from '../../lib/settings';
+
+interface Props {
+  onSubmit: (payload: {
+    issuerName: string;
+    notes: string | null;
+  }) => void;
+  onCancel?: () => void;
+  submitting: boolean;
+}
+
+export function GenerateReceiptForm({ onSubmit, onCancel, submitting }: Props) {
+  const [issuerName, setIssuerName] = useState(() => loadSettings().defaultIssuerName);
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!issuerName.trim()) {
+      setError('Issuer name is required');
+      return;
+    }
+    setError(null);
+    onSubmit({
+      issuerName: issuerName.trim(),
+      notes: notes.trim() === '' ? null : notes.trim(),
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <p className="text-xs text-text-muted">
+        Border color and logo are pulled from your{' '}
+        <span className="text-text">Settings</span>. Change them there once and every
+        receipt uses them.
+      </p>
+
+      <Input
+        id="receipt-issuer"
+        label="Your name or business"
+        placeholder="Acme Freelance Studio"
+        value={issuerName}
+        onChange={(e) => setIssuerName(e.target.value)}
+        error={error ?? undefined}
+      />
+
+      <Input
+        id="receipt-notes"
+        label="Notes (optional)"
+        placeholder="Paid in full via Hinkal private transfer"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+      />
+
+      <div className="flex gap-2">
+        <Button type="submit" loading={submitting}>Generate receipt</Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+        )}
+      </div>
+    </form>
+  );
+}

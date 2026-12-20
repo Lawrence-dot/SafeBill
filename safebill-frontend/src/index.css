@@ -1,0 +1,165 @@
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/satoshi/Satoshi-Regular.woff2') format('woff2');
+  font-weight: 400; font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/satoshi/Satoshi-Medium.woff2') format('woff2');
+  font-weight: 500; font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400; font-display: swap;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+:root.dark {
+  --bg: #0B0E11;
+  --surface: #1E2329;
+  --surface-2: #262930;
+  --line: #2A2E36;
+  --text: #EAECEF;
+  --text-muted: #8B9199;
+  --accent: #F0B90B;
+  --accent-hover: #FCD535;
+  --danger: #FF5C6C;
+  --success: #0ECB81;
+}
+
+:root.light {
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-2: #F0F2F5;
+  --line: #E5E7EB;
+  --text: #0B0E11;
+  --text-muted: #57606A;
+  /* Dark gold so `text-accent` still passes 4.5:1 on light grounds.
+     `bg-accent text-bg` (buttons) still works — dark text on light background. */
+  --accent: #7A5500;
+  --accent-hover: #946A00;
+  --danger: #DC2626;
+  --success: #059669;
+}
+
+html, body, #root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Satoshi', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ── Print: show only the receipt ─────────────────────────────────────── */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .print-receipt,
+  .print-receipt * {
+    visibility: visible;
+  }
+
+  .print-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 2rem;
+    background: white !important;
+    color: black !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .print-receipt * {
+    color: black !important;
+    background: transparent !important;
+    border-color: #ddd !important;
+  }
+
+  .print-receipt .text-text-muted {
+    color: #555 !important;
+  }
+
+  .print-receipt .text-success {
+    color: #0a8 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ── Print: show only the receipt ─────────────────────────────────────── */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .print-receipt,
+  .print-receipt * {
+    visibility: visible;
+  }
+
+  .print-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 1.5rem;
+    background: white !important;
+    color: black !important;
+    border-color: black !important;
+    border-radius: 0 !important;
+  }
+
+  .print-receipt * {
+    color: black !important;
+    background: transparent !important;
+    border-color: #999 !important;
+  }
+
+  .print-receipt .text-text-muted {
+    color: #555 !important;
+  }
+
+  .print-receipt .text-success {
+    color: #0a8 !important;
+    border-color: #0a8 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-receipt .bg-white {
+    background: white !important;
+  }
+}

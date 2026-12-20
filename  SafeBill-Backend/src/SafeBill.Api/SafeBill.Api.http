@@ -1,0 +1,4 @@
+@SafeBill.Api_HostAddress = http://localhost:5074
+
+GET {{SafeBill.Api_HostAddress}}/api/v1/auth/me
+Accept: application/json
