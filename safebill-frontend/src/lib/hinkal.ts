@@ -1,10 +1,10 @@
 import { prepareWagmiHinkal } from '@hinkal/common/providers/prepareWagmiHinkal';
+import { getAccount } from 'wagmi/actions';
+import { isAddress } from 'viem';
 import type { Connector, Config } from 'wagmi';
 import { ACTIVE_NETWORK_NAME } from './wagmi';
 
 const hinkalConfig = {
-  // HinkalConfig.defaultNetwork takes a chain name ('sepolia' | 'mainnet' | ...),
-  // unlike createReceiveAddress which takes a ReceiveVaultNetwork enum.
   defaultNetwork: ACTIVE_NETWORK_NAME,
   generateProofRemotely: true,
   disableCaching: false,
@@ -15,6 +15,31 @@ export type HinkalSession = Awaited<ReturnType<typeof prepareWagmiHinkal>>;
 let cached: HinkalSession | null = null;
 let pending: Promise<HinkalSession> | null = null;
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Wait until the connector AND wagmi's state both expose a valid account
+async function waitForAccount(connector: Connector, config: Config) {
+  for (let i = 0; i < 15; i++) {
+    try {
+      const accounts = await connector.getAccounts();
+      const current = getAccount(config);
+      if (
+        accounts.length > 0 &&
+        isAddress(accounts[0]) &&
+        current.address &&
+        isAddress(current.address) &&
+        current.connector?.uid === connector.uid
+      ) {
+        return;
+      }
+    } catch {
+      // provider not ready yet, retry
+    }
+    await sleep(400);
+  }
+  throw new Error('Wallet connected but returned no account. Reconnect and try again.');
+}
+
 export async function initHinkal(
   connector: Connector,
   wagmiConfig: Config,
@@ -22,16 +47,19 @@ export async function initHinkal(
   if (cached) return cached;
   if (pending) return pending;
 
-  pending = prepareWagmiHinkal(connector, wagmiConfig, hinkalConfig)
-    .then((session) => {
+  pending = (async () => {
+    await waitForAccount(connector, wagmiConfig);
+    try {
+      const session = await prepareWagmiHinkal(connector, wagmiConfig, hinkalConfig);
       cached = session;
-      pending = null;
       return session;
-    })
-    .catch((err) => {
-      pending = null;
+    } catch (err) {
+      console.error('prepareWagmiHinkal failed:', err);
       throw err;
-    });
+    }
+  })().finally(() => {
+    pending = null;
+  });
 
   return pending;
 }
