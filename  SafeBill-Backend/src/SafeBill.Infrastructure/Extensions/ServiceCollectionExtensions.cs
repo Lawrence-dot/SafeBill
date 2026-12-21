@@ -18,6 +18,7 @@ using SafeBill.Infrastructure.Persistence.Context;
 using SafeBill.Infrastructure.Receipts.Services;
 using SafeBill.Infrastructure.Reports;
 using SafeBill.Infrastructure.Transactions.Services;
+using SafeBill.Infrastructure.Transactions;
 
 namespace SafeBill.Infrastructure.Extensions;
 
@@ -83,6 +84,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<ITransactionPinService, TransactionPinService>();
         services.AddScoped<ITransactionHistoryService, TransactionHistoryService>();
+        services.AddHttpClient<BnbTransactionVerifier>();
         services.AddScoped<IWithdrawalService, WithdrawalService>();
 
         services.AddScoped<HistoryPdfService>();

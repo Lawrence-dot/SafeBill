@@ -10,9 +10,13 @@ namespace SafeBill.Infrastructure.Transactions.Services;
 
 public class WithdrawalService(
     AppDbContext db,
-    ITransactionPinService transactionPinService)
+    ITransactionPinService transactionPinService,
+    BnbTransactionVerifier bnbTransactionVerifier)
     : IWithdrawalService
 {
+    private const int ArcTestnetChainId = 5042002;
+    private const int BnbChainId = 56;
+
     public async Task<AuthorizedWithdrawalDto> AuthorizeAsync(
         Guid userId,
         AuthorizeWithdrawalRequest request,
@@ -45,9 +49,16 @@ public class WithdrawalService(
             throw new ValidationException(
                 "Only USDC and USDT withdrawals are supported.");
 
-        if (request.ChainId != 5042002)
+        var isSupportedNetwork = request.ChainId switch
+        {
+            ArcTestnetChainId => true,
+            BnbChainId => currency == "USDT",
+            _ => false
+        };
+
+        if (!isSupportedNetwork)
             throw new ValidationException(
-                "Withdrawals are only supported on Arc Testnet.");
+                "Unsupported withdrawal network and currency combination.");
 
         await transactionPinService.VerifyPinAsync(
             userId,
@@ -113,6 +124,19 @@ public class WithdrawalService(
         if (hashExists)
             throw new ValidationException(
                 "This transaction hash has already been submitted.");
+
+        if (withdrawal.ChainId == BnbChainId)
+        {
+            if (withdrawal.Currency != "USDT")
+                throw new ValidationException(
+                    "Only USDT withdrawals are supported on BNB Chain.");
+
+            await bnbTransactionVerifier.VerifyUsdtTransferAsync(
+                request.TransactionHash,
+                withdrawal.RecipientAddress,
+                withdrawal.NetAmount,
+                cancellationToken);
+        }
 
         withdrawal.TransactionHash = request.TransactionHash;
         withdrawal.Status = WithdrawalStatus.Pending;

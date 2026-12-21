@@ -1,7 +1,7 @@
 
 import { createAppKit } from '@reown/appkit/react';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
-import { arcTestnet } from 'viem/chains';
+import { arcTestnet, bsc } from 'viem/chains';
 
 const projectId = import.meta.env.VITE_WC_PROJECT_ID as string | undefined;
 
@@ -11,7 +11,7 @@ if (!projectId) {
   );
 }
 
-const networks = [arcTestnet] as const;
+const networks = [arcTestnet, bsc] as const;
 
 export const wagmiAdapter = new WagmiAdapter({
   networks: [...networks],
@@ -45,3 +45,7 @@ createAppKit({
 export const ACTIVE_CHAIN = arcTestnet;
 export const ACTIVE_CHAIN_ID: number = 5042002;
 export const ACTIVE_NETWORK_NAME = 'arc-testnet' as const;
+
+export const BNB_CHAIN = bsc;
+export const BNB_CHAIN_ID = 56;
+export const BNB_NETWORK_NAME = 'bsc' as const;

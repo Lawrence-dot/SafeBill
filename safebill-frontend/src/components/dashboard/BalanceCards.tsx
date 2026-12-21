@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useAccount } from 'wagmi';
 import { Link } from 'react-router-dom';
@@ -5,8 +6,10 @@ import { useBalances } from '../../hooks/useBalances';
 import {
   formatUsdcAmount,
   getArcWithdrawalFeePreview,
+  getBnbWithdrawalFeePreview,
   parseUsdcAmount,
   withdrawArcPrivateUsdc,
+  withdrawBnbPrivateUsdt,
   type WithdrawalFeePreview,
 } from '../../lib/hinkal';
 import { transactionsApi } from '../../api/transactions';
@@ -16,11 +19,44 @@ import { Redaction } from '../ui/Redaction';
 import { Button } from '../ui/Button';
 
 const ARC_CHAIN_ID = 5042002;
+const BNB_CHAIN_ID = 56;
+const BNB_USDT_DECIMALS = 18;
+
+type WithdrawalCurrency = 'USDC' | 'USDT';
+
+function parseBnbUsdtAmount(value: string): bigint {
+  const pattern = /^\d+(\.\d{1,6})?$/;
+
+  if (!pattern.test(value)) {
+    throw new Error(
+      'Enter a valid USDT amount with no more than six decimal places.'
+    );
+  }
+
+  const [whole, fraction = ''] = value.split('.');
+
+  return (
+    BigInt(whole) * 10n ** BigInt(BNB_USDT_DECIMALS) +
+    BigInt(fraction.padEnd(BNB_USDT_DECIMALS, '0'))
+  );
+}
+
+function formatBnbUsdtAmount(value: bigint): string {
+  const divisor = 10n ** BigInt(BNB_USDT_DECIMALS);
+  const whole = value / divisor;
+  const fraction = (value % divisor)
+    .toString()
+    .padStart(BNB_USDT_DECIMALS, '0')
+    .replace(/0+$/, '');
+
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
 
 export function BalanceCards() {
   const {
     public: publicUsdc,
     private: privateUsdc,
+    bnb,
     refetch,
   } = useBalances();
 
@@ -29,7 +65,10 @@ export function BalanceCards() {
   const [hidden, setHidden] = useState(
     () => loadSettings().hideBalancesByDefault
   );
+
   const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawalCurrency, setWithdrawalCurrency] =
+    useState<WithdrawalCurrency>('USDC');
 
   const [amount, setAmount] = useState('');
   const [recipient, setRecipient] = useState('');
@@ -49,6 +88,17 @@ export function BalanceCards() {
       maximumFractionDigits: 6,
     });
 
+  const isUsdtWithdrawal = withdrawalCurrency === 'USDT';
+
+  const availableBalance = isUsdtWithdrawal
+    ? bnb.private.value
+    : privateUsdc.value;
+
+  const formatWithdrawalAmount = (value: bigint) =>
+    isUsdtWithdrawal
+      ? formatBnbUsdtAmount(value)
+      : formatUsdcAmount(value);
+
   const resetWithdrawal = () => {
     setShowWithdraw(false);
     setAmount('');
@@ -60,7 +110,8 @@ export function BalanceCards() {
     setHasPin(null);
   };
 
-  const openWithdrawal = async () => {
+  const openWithdrawal = async (currency: WithdrawalCurrency) => {
+    setWithdrawalCurrency(currency);
     setShowWithdraw(true);
     setAmount('');
     setRecipient('');
@@ -93,22 +144,23 @@ export function BalanceCards() {
 
       if (!/^\d+(\.\d{1,6})?$/.test(trimmedAmount)) {
         throw new Error(
-          'Enter a valid USDC amount with no more than six decimal places.'
+          `Enter a valid ${withdrawalCurrency} amount with no more than six decimal places.`
         );
       }
 
-      const grossAmount = parseUsdcAmount(trimmedAmount);
+      const grossAmount = isUsdtWithdrawal
+        ? parseBnbUsdtAmount(trimmedAmount)
+        : parseUsdcAmount(trimmedAmount);
 
-      if (Number(trimmedAmount) > privateUsdc.value) {
-        throw new Error('Insufficient private USDC balance.');
+      if (Number(trimmedAmount) > availableBalance) {
+        throw new Error(`Insufficient private ${withdrawalCurrency} balance.`);
       }
 
       setLoadingFee(true);
 
-      const feePreview = await getArcWithdrawalFeePreview(
-        grossAmount,
-        'USDC'
-      );
+      const feePreview = isUsdtWithdrawal
+        ? await getBnbWithdrawalFeePreview(grossAmount)
+        : await getArcWithdrawalFeePreview(grossAmount, 'USDC');
 
       setPreview(feePreview);
     } catch (err) {
@@ -144,25 +196,24 @@ export function BalanceCards() {
 
       const authorization = await transactionsApi.authorizeWithdrawal({
         pin,
-        grossAmount: Number(formatUsdcAmount(preview.grossAmount)),
-        feeAmount: Number(formatUsdcAmount(preview.feeAmount)),
-        netAmount: Number(formatUsdcAmount(preview.netAmount)),
+        grossAmount: Number(formatWithdrawalAmount(preview.grossAmount)),
+        feeAmount: Number(formatWithdrawalAmount(preview.feeAmount)),
+        netAmount: Number(formatWithdrawalAmount(preview.netAmount)),
         recipientAddress: recipient.trim(),
-        chainId: ARC_CHAIN_ID,
-        currency: 'USDC',
+        chainId: isUsdtWithdrawal ? BNB_CHAIN_ID : ARC_CHAIN_ID,
+        currency: withdrawalCurrency,
       });
 
       authorizedWithdrawalId = authorization.id;
 
-      const txHash = await withdrawArcPrivateUsdc(
-        recipient.trim(),
-        preview
-      );
+      const txHash = isUsdtWithdrawal
+        ? await withdrawBnbPrivateUsdt(recipient.trim(), preview)
+        : await withdrawArcPrivateUsdc(recipient.trim(), preview);
 
       await transactionsApi.submitWithdrawal(authorization.id, txHash);
 
       setSuccess(
-        `USDC withdrawal submitted successfully. Transaction: ${txHash}`
+        `${withdrawalCurrency} withdrawal submitted successfully. Transaction: ${txHash}`
       );
 
       setPin('');
@@ -196,10 +247,15 @@ export function BalanceCards() {
     }
   };
 
-  const showShieldHint =
+  const showUsdcShieldHint =
     publicUsdc.value > 0 &&
     privateUsdc.value === 0 &&
     !privateUsdc.loading;
+
+  const showBnbShieldHint =
+    bnb.public.value > 0 &&
+    bnb.private.value === 0 &&
+    !bnb.private.loading;
 
   return (
     <section className="mb-6">
@@ -264,7 +320,7 @@ export function BalanceCards() {
                 <p className="mt-2 text-xs text-danger">
                   {privateUsdc.error}
                 </p>
-              ) : showShieldHint ? (
+              ) : showUsdcShieldHint ? (
                 <p className="mt-2 text-xs text-text-muted">
                   Your public funds are not shielded yet.{' '}
                   <a
@@ -290,9 +346,88 @@ export function BalanceCards() {
                 !!privateUsdc.error ||
                 privateUsdc.value <= 0
               }
-              onClick={openWithdrawal}
+              onClick={() => void openWithdrawal('USDC')}
             >
               Withdraw USDC
+            </Button>
+          </div>
+        </Card>
+
+        <Card>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-medium">USDT</h3>
+            <span className="text-xs text-text-muted">
+              BNB Chain Mainnet
+            </span>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <p className="mb-1 text-xs text-text-muted">
+                Public wallet
+              </p>
+
+              <div className="font-mono text-xl tabular">
+                {bnb.public.loading
+                  ? '…'
+                  : hidden
+                    ? <Redaction width="8rem" />
+                    : `${fmt(bnb.public.value)} USDT`}
+              </div>
+
+              {bnb.public.error && (
+                <p className="mt-1 text-xs text-danger">
+                  {bnb.public.error}
+                </p>
+              )}
+            </div>
+
+            <div className="border-t border-border pt-3">
+              <p className="mb-1 text-xs text-text-muted">
+                Private balance
+              </p>
+
+              <div className="font-mono text-xl tabular">
+                {bnb.private.loading
+                  ? '…'
+                  : hidden
+                    ? <Redaction width="8rem" />
+                    : `${fmt(bnb.private.value)} USDT`}
+              </div>
+
+              {bnb.private.error ? (
+                <p className="mt-2 text-xs text-danger">
+                  {bnb.private.error}
+                </p>
+              ) : showBnbShieldHint ? (
+                <p className="mt-2 text-xs text-text-muted">
+                  Your public USDT is not shielded yet.{' '}
+                  <a
+                    href="https://pay.hinkal.io"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-text underline"
+                  >
+                    Shield on Hinkal
+                  </a>.
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">
+                  Shielded by Hinkal — not visible on-chain.
+                </p>
+              )}
+            </div>
+
+            <Button
+              className="w-full"
+              disabled={
+                bnb.private.loading ||
+                !!bnb.private.error ||
+                bnb.private.value <= 0
+              }
+              onClick={() => void openWithdrawal('USDT')}
+            >
+              Withdraw USDT
             </Button>
           </div>
         </Card>
@@ -303,7 +438,7 @@ export function BalanceCards() {
           <Card>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-medium">
-                Withdraw private USDC
+                Withdraw private {withdrawalCurrency}
               </h3>
 
               <button
@@ -360,7 +495,7 @@ export function BalanceCards() {
 
                 <div>
                   <label className="mb-2 block text-xs text-text-muted">
-                    Amount to deduct from private balance (USDC)
+                    Amount to deduct from private balance ({withdrawalCurrency})
                   </label>
 
                   <input
@@ -378,8 +513,9 @@ export function BalanceCards() {
                   />
 
                   <p className="mt-1 text-xs text-text-muted">
-                    Available: {fmt(privateUsdc.value)} USDC
+                    Available: {fmt(availableBalance)} {withdrawalCurrency}
                   </p>
+
                   <p className="mt-1 text-xs text-text-muted">
                     Maximum precision: six decimal places.
                   </p>
@@ -402,7 +538,7 @@ export function BalanceCards() {
                         Amount deducted
                       </span>
                       <span>
-                        {formatUsdcAmount(preview.grossAmount)} USDC
+                        {formatWithdrawalAmount(preview.grossAmount)} {withdrawalCurrency}
                       </span>
                     </div>
 
@@ -411,14 +547,14 @@ export function BalanceCards() {
                         Estimated fee
                       </span>
                       <span>
-                        {formatUsdcAmount(preview.feeAmount)} USDC
+                        {formatWithdrawalAmount(preview.feeAmount)} {withdrawalCurrency}
                       </span>
                     </div>
 
                     <div className="mt-2 flex justify-between gap-3 border-t border-border pt-3 font-medium">
                       <span>Recipient receives</span>
                       <span>
-                        {formatUsdcAmount(preview.netAmount)} USDC
+                        {formatWithdrawalAmount(preview.netAmount)} {withdrawalCurrency}
                       </span>
                     </div>
 
@@ -477,7 +613,7 @@ export function BalanceCards() {
                     withdrawing
                   }
                 >
-                  Confirm USDC withdrawal
+                  Confirm {withdrawalCurrency} withdrawal
                 </Button>
               </div>
             )}

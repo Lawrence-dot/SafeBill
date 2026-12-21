@@ -1,8 +1,9 @@
+
 import { prepareWagmiHinkal } from '@hinkal/common/providers/prepareWagmiHinkal';
 import { getAccount } from 'wagmi/actions';
 import { isAddress } from 'viem';
 import type { Connector, Config } from 'wagmi';
-import { ACTIVE_NETWORK_NAME } from './wagmi';
+import { ACTIVE_NETWORK_NAME, BNB_CHAIN_ID } from './wagmi';
 import { ExternalActionId } from '@hinkal/common';
 import type { FeeStructure } from '@hinkal/common';
 
@@ -21,6 +22,11 @@ export const ARC_USDC_ADDRESS =
 // USDT is not enabled on Arc Testnet.
 export const ARC_USDT_ADDRESS =
   '0x175cdb1d338945f0d851a741ccf787d343e57952' as const;
+
+export const BNB_USDT_ADDRESS =
+  '0x55d398326f99059fF775485246999027B3197955' as const;
+
+export const BNB_USDT_DECIMALS = 18;
 
 export type SupportedCurrency = 'USDC' | 'USDT';
 
@@ -153,6 +159,39 @@ export function getArcPrivateUsdcBalance() {
 
 export function getArcPrivateUsdtBalance() {
   return getArcPrivateBalance('USDT');
+}
+
+export async function getBnbPrivateUsdtBalance() {
+  const hinkal = getHinkal();
+
+  if (!hinkal) {
+    throw new Error('Hinkal is not initialized.');
+  }
+
+  const balances = await hinkal.getTotalBalances(
+    [BNB_CHAIN_ID],
+    true,
+    true,
+  );
+
+  const chainBalances = balances.get(BNB_CHAIN_ID) ?? [];
+
+  const tokenBalance = chainBalances.find(
+    (item) =>
+      item.erc20Address.toLowerCase() ===
+      BNB_USDT_ADDRESS.toLowerCase(),
+  );
+
+  const balanceRaw = tokenBalance?.balance ?? 0n;
+
+  return {
+    chainId: BNB_CHAIN_ID,
+    currency: 'USDT' as const,
+    tokenAddress: BNB_USDT_ADDRESS,
+    decimals: BNB_USDT_DECIMALS,
+    balanceRaw,
+    balance: Number(balanceRaw) / 10 ** BNB_USDT_DECIMALS,
+  };
 }
 
 const FEE_DENOMINATOR = 10_000n;
@@ -302,6 +341,77 @@ export async function getArcWithdrawalFeePreview(
   };
 }
 
+export async function getBnbWithdrawalFeePreview(
+  grossAmount: bigint,
+): Promise<WithdrawalFeePreview> {
+  const hinkal = getHinkal();
+
+  if (!hinkal) {
+    throw new Error('Hinkal is not initialized.');
+  }
+
+  if (grossAmount <= 0n) {
+    throw new Error('Enter an amount greater than zero.');
+  }
+
+  const tokenAddress = BNB_USDT_ADDRESS;
+
+  const feeStructure = await hinkal.getFeeStructure(
+    BNB_CHAIN_ID,
+    tokenAddress,
+    [tokenAddress],
+    ExternalActionId.Transact,
+  );
+
+  if (feeStructure.feeToken.toLowerCase() !== tokenAddress.toLowerCase()) {
+    throw new Error(
+      'Hinkal returned an unexpected USDT withdrawal fee token.',
+    );
+  }
+
+  if (feeStructure.flatFee >= grossAmount) {
+    throw new Error(
+      'The withdrawal amount is too small to cover the network fee.',
+    );
+  }
+
+  let low = 0n;
+  let high = grossAmount - feeStructure.flatFee;
+
+  while (low < high) {
+    const mid = (low + high + 1n) / 2n;
+
+    const totalDebit =
+      mid +
+      calculateVariableGrossUp(mid, feeStructure.variableRate) +
+      feeStructure.flatFee;
+
+    if (totalDebit <= grossAmount) {
+      low = mid;
+    } else {
+      high = mid - 1n;
+    }
+  }
+
+  if (low <= 0n) {
+    throw new Error('The withdrawal amount is too small after fees.');
+  }
+
+  const variableFee = calculateVariableGrossUp(
+    low,
+    feeStructure.variableRate,
+  );
+
+  return {
+    currency: 'USDT',
+    tokenAddress,
+    grossAmount,
+    netAmount: low,
+    feeAmount: feeStructure.flatFee + variableFee,
+    feeStructure,
+  };
+}
+
 export async function withdrawArcPrivateToken(
   recipientAddress: string,
   preview: WithdrawalFeePreview,
@@ -362,6 +472,70 @@ export async function withdrawArcPrivateToken(
   return receipt.hash;
 }
 
+export async function withdrawBnbPrivateUsdt(
+  recipientAddress: string,
+  preview: WithdrawalFeePreview,
+): Promise<string> {
+  const hinkal = getHinkal();
+
+  if (!hinkal) {
+    throw new Error('Hinkal is not initialized.');
+  }
+
+  if (!isAddress(recipientAddress)) {
+    throw new Error('Enter a valid recipient wallet address.');
+  }
+
+  if (
+    preview.currency !== 'USDT' ||
+    preview.tokenAddress.toLowerCase() !== BNB_USDT_ADDRESS.toLowerCase()
+  ) {
+    throw new Error('Invalid BNB USDT withdrawal preview.');
+  }
+
+  const balance = await getBnbPrivateUsdtBalance();
+
+  const totalDebit =
+    preview.netAmount +
+    calculateVariableGrossUp(
+      preview.netAmount,
+      preview.feeStructure.variableRate,
+    ) +
+    preview.feeStructure.flatFee;
+
+  if (totalDebit > preview.grossAmount) {
+    throw new Error(
+      'The withdrawal fee has changed. Please refresh the estimate.',
+    );
+  }
+
+  if (balance.balanceRaw < preview.grossAmount) {
+    throw new Error('Insufficient private USDT balance on BNB Chain.');
+  }
+
+  const result = await hinkal.withdraw(
+    BNB_CHAIN_ID,
+    [BNB_USDT_ADDRESS],
+    [-preview.netAmount],
+    recipientAddress,
+    false,
+    BNB_USDT_ADDRESS,
+    preview.feeStructure,
+  );
+
+  if (typeof result === 'string') {
+    return result;
+  }
+
+  const receipt = await result.wait();
+
+  if (!receipt || receipt.status !== 1) {
+    throw new Error('The BNB USDT withdrawal transaction failed.');
+  }
+
+  return receipt.hash;
+}
+
 export function withdrawArcPrivateUsdc(
   recipientAddress: string,
   preview: WithdrawalFeePreview,
@@ -398,4 +572,4 @@ export async function getArcStuckBalances() {
   );
 
   return balances.get(ARC_CHAIN_ID) ?? [];
-  }
+}
