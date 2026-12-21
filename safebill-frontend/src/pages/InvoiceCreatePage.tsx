@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,7 +21,7 @@ const schema = z.object({
   memo: z.string().min(1, 'Description is required').max(140),
 });
 
-type FormInput  = z.input<typeof schema>;
+type FormInput = z.input<typeof schema>;
 type FormOutput = z.output<typeof schema>;
 
 export function InvoiceCreatePage() {
@@ -43,17 +44,47 @@ export function InvoiceCreatePage() {
 
   async function onSubmit(values: FormOutput) {
     const hinkal = getHinkal();
+
     if (!hinkal) {
-      setSubmitError('Private session is not ready. Reconnect your wallet and try again.');
+      setSubmitError(
+        'Private session is not ready. Reconnect your wallet and try again.',
+      );
       return;
     }
 
     setSubmitError(null);
+
     try {
-      const record = await hinkal.createReceiveAddress(ReceiveVaultNetwork.Evm, true);
-      // const record = await hinkal.createReceiveAddress(ReceiveVaultNetwork.Evm);
+      // Generate a fresh receive address.
+      const record = await hinkal.createReceiveAddress(
+        ReceiveVaultNetwork.Evm,
+        true,
+      );
+
+      console.log('Hinkal receive vault record:', record);
+
+      // Retrieve registered receive addresses from the Hinkal account.
+      const account = await hinkal.getReceiveVaultAccount();
+
+      const registeredRecord = account.entries.find(
+        (entry) =>
+          entry.vaultAddress.toLowerCase() ===
+            record.vaultAddress.toLowerCase() &&
+          entry.index === record.index,
+      );
+
+      if (!registeredRecord) {
+        throw new Error(
+          'Hinkal receive address could not be verified. Please try again.',
+        );
+      }
+
+      console.log('Verified Hinkal receive address:', registeredRecord);
+      console.log('Hinkal blocked funds:', account.blockedFunds);
+
       const linkId = record.vaultAddress;
 
+      // Create the invoice only after verifying the receive address.
       const invoice = await invoicesApi.create({
         clientRef: values.clientRef,
         currency: values.currency,
@@ -62,20 +93,29 @@ export function InvoiceCreatePage() {
         linkId,
       });
 
-      await queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['invoices'],
+      });
+
       navigate(`/app/invoices/${invoice.id}`);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : 'Could not create invoice.');
+      console.error('Invoice creation failed:', e);
+
+      setSubmitError(
+        e instanceof Error ? e.message : 'Could not create invoice.',
+      );
     }
   }
 
   return (
     <div className="max-w-xl">
       <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
-        <h1 className="text-2xl font-medium tracking-tight">New invoice</h1>
+        <h1 className="text-2xl font-medium tracking-tight">
+          New invoice
+        </h1>
         <p className="mt-2 text-sm text-text-muted">
-          Your client will get a link they can pay with any wallet. The payment lands in
-          your private balance — not on your public address.
+          Your client will get a link they can pay with any wallet. The payment
+          lands in your private balance — not on your public address.
         </p>
       </header>
 
@@ -87,7 +127,10 @@ export function InvoiceCreatePage() {
         </p>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-6"
+      >
         <Input
           id="clientRef"
           label="Client name"
@@ -116,15 +159,18 @@ export function InvoiceCreatePage() {
             error={errors.amount?.message}
             className="font-mono tabular"
           />
+
           <div className="flex flex-col gap-2">
-            <label htmlFor="currency" className="text-sm text-text-muted">
+            <label
+              htmlFor="currency"
+              className="text-sm text-text-muted"
+            >
               Currency
             </label>
             <select
               id="currency"
               {...register('currency')}
-              className="min-h-11 rounded-sm bg-surface border border-line px-3 py-2 text-text
-                         focus:border-accent focus:outline-none"
+              className="min-h-11 rounded-sm bg-surface border border-line px-3 py-2 text-text focus:border-accent focus:outline-none"
             >
               <option value="USDC">USDC</option>
               <option value="USDT">USDT</option>
@@ -142,10 +188,19 @@ export function InvoiceCreatePage() {
         )}
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 pt-2">
-          <Button type="submit" loading={isSubmitting} disabled={!ready}>
+          <Button
+            type="submit"
+            loading={isSubmitting}
+            disabled={!ready}
+          >
             Create invoice
           </Button>
-          <Button type="button" variant="ghost" onClick={() => navigate('/app')}>
+
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => navigate('/app')}
+          >
             Cancel
           </Button>
         </div>

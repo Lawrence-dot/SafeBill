@@ -14,6 +14,7 @@ import {
 } from '../components/dashboard/Charts';
 import { useProfile } from '../hooks/useProfile';
 import { QuickCreateInvoice } from '../components/invoices/QuickCreateinvoice';
+import PrivateBalanceTest from '../components/PrivateBalanceTest';
 
 export function DashboardPage() {
   const { data: invoices = [], isLoading } = useQuery({
@@ -40,6 +41,8 @@ export function DashboardPage() {
           Balances, activity, and a fresh invoice one click away.
         </p>
       </header>
+
+      <PrivateBalanceTest />
 
       <BalanceCards />
 

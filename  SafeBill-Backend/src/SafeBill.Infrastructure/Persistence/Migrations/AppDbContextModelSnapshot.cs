@@ -410,12 +410,12 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<decimal>("AmountPaid")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("ClientRef")
                         .IsRequired()
@@ -467,11 +467,14 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<long>("BlockNumber")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("ChainId")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("DetectedAt")
                         .HasColumnType("datetimeoffset");
@@ -479,10 +482,27 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long>("LogIndex")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("RelayFee")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("TokenAddress")
+                        .IsRequired()
+                        .HasMaxLength(42)
+                        .HasColumnType("nvarchar(42)");
+
                     b.Property<string>("TxHash")
                         .IsRequired()
                         .HasMaxLength(66)
                         .HasColumnType("nvarchar(66)");
+
+                    b.Property<string>("VaultAddress")
+                        .IsRequired()
+                        .HasMaxLength(42)
+                        .HasColumnType("nvarchar(42)");
 
                     b.HasKey("Id");
 
@@ -490,7 +510,9 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("InvoiceId");
 
-                    b.HasIndex("TxHash", "InvoiceId")
+                    b.HasIndex("VaultAddress");
+
+                    b.HasIndex("ChainId", "TxHash", "LogIndex")
                         .IsUnique();
 
                     b.ToTable("PaymentEvents");

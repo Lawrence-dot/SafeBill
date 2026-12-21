@@ -146,8 +146,7 @@ public class AppDbContext(
                 {
                     entity.HasKey(x => x.Id);
 
-                    entity.Property(x => x.AmountPaid).HasPrecision(18, 2);
-
+                    entity.Property(x => x.AmountPaid).HasPrecision(18, 6);
                     entity.Property(x => x.ClientRef)
                         .HasMaxLength(80)
                         .IsRequired();
@@ -156,9 +155,7 @@ public class AppDbContext(
                         .HasMaxLength(10)
                         .IsRequired();
 
-                    entity.Property(x => x.Amount)
-                        .HasPrecision(18, 2);
-
+                    entity.Property(x => x.Amount).HasPrecision(18, 6);
                     entity.Property(x => x.Memo)
                         .HasMaxLength(140);
 
@@ -180,27 +177,41 @@ public class AppDbContext(
                 });
 
                 modelBuilder.Entity<PaymentEvent>(entity =>
-                    {
-                        entity.HasKey(x => x.Id);
+                {
+                    entity.HasKey(x => x.Id);
 
-                        entity.Property(x => x.TxHash)
-                            .HasMaxLength(66)
-                            .IsRequired();
+                    entity.Property(x => x.TxHash)
+                        .HasMaxLength(66)
+                        .IsRequired();
 
-                        entity.HasIndex(x => new { x.TxHash, x.InvoiceId })
-                            .IsUnique();
+                    entity.Property(x => x.VaultAddress)
+                        .HasMaxLength(42)
+                        .IsRequired();
 
-                        entity.HasIndex(x => x.InvoiceId);
-                        entity.HasIndex(x => x.BlockNumber);
+                    entity.Property(x => x.TokenAddress)
+                        .HasMaxLength(42)
+                        .IsRequired();
 
-                        entity.Property(x => x.Amount).HasPrecision(18, 2);
+                    entity.Property(x => x.Amount)
+                        .HasPrecision(18, 6);
 
-                        entity.HasOne<Invoice>()
-                            .WithMany()
-                            .HasForeignKey(x => x.InvoiceId)
-                            .OnDelete(DeleteBehavior.Cascade);
-                    });
+                    entity.Property(x => x.RelayFee)
+                        .HasPrecision(18, 6);
 
+                    entity.HasIndex(x => new { x.ChainId, x.TxHash, x.LogIndex })
+                        .IsUnique();
+
+                    entity.HasIndex(x => x.InvoiceId);
+
+                    entity.HasIndex(x => x.BlockNumber);
+
+                    entity.HasIndex(x => x.VaultAddress);
+
+                    entity.HasOne<Invoice>()
+                        .WithMany()
+                        .HasForeignKey(x => x.InvoiceId)
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
                     modelBuilder.Entity<Receipt>(entity =>
                     {
                         entity.HasKey(x => x.Id);

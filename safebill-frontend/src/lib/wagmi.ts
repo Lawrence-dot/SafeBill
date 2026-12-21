@@ -1,6 +1,7 @@
+
 import { createAppKit } from '@reown/appkit/react';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
-import { sepolia } from '@reown/appkit/networks';
+import { arcTestnet } from 'viem/chains';
 
 const projectId = import.meta.env.VITE_WC_PROJECT_ID as string | undefined;
 
@@ -10,7 +11,7 @@ if (!projectId) {
   );
 }
 
-const networks = [sepolia] as const;
+const networks = [arcTestnet] as const;
 
 export const wagmiAdapter = new WagmiAdapter({
   networks: [...networks],
@@ -22,13 +23,11 @@ export const wagmiConfig = wagmiAdapter.wagmiConfig;
 createAppKit({
   adapters: [wagmiAdapter],
   networks: [...networks],
-  defaultNetwork: sepolia,
+  defaultNetwork: arcTestnet,
   projectId,
   metadata: {
     name: 'SafeBill',
     description: 'Private invoicing and receipts for freelancers.',
-    // Must match a domain in your Reown dashboard's allowed list.
-    // For production, consider hardcoding your real URL here.
     url: window.location.origin,
     icons: [`${window.location.origin}/favicon.svg`],
   },
@@ -43,8 +42,6 @@ createAppKit({
   },
 });
 
-// Sepolia is the active development network.
-export const ACTIVE_CHAIN = sepolia;
-// Plain number for comparisons (avoids AppKit's union types causing TS2367)
-export const ACTIVE_CHAIN_ID: number = 11155111;
-export const ACTIVE_NETWORK_NAME = 'sepolia' as const;
+export const ACTIVE_CHAIN = arcTestnet;
+export const ACTIVE_CHAIN_ID: number = 5042002;
+export const ACTIVE_NETWORK_NAME = 'arc-testnet' as const;

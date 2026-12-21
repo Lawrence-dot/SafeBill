@@ -1,3 +1,4 @@
+
 import { prepareWagmiHinkal } from '@hinkal/common/providers/prepareWagmiHinkal';
 import { getAccount } from 'wagmi/actions';
 import { isAddress } from 'viem';
@@ -23,6 +24,7 @@ async function waitForAccount(connector: Connector, config: Config) {
     try {
       const accounts = await connector.getAccounts();
       const current = getAccount(config);
+
       if (
         accounts.length > 0 &&
         isAddress(accounts[0]) &&
@@ -33,10 +35,12 @@ async function waitForAccount(connector: Connector, config: Config) {
         return;
       }
     } catch {
-      // provider not ready yet, retry
+      // Provider not ready yet, retry
     }
+
     await sleep(400);
   }
+
   throw new Error('Wallet connected but returned no account. Reconnect and try again.');
 }
 
@@ -49,8 +53,14 @@ export async function initHinkal(
 
   pending = (async () => {
     await waitForAccount(connector, wagmiConfig);
+
     try {
-      const session = await prepareWagmiHinkal(connector, wagmiConfig, hinkalConfig);
+      const session = await prepareWagmiHinkal(
+        connector,
+        wagmiConfig,
+        hinkalConfig,
+      );
+
       cached = session;
       return session;
     } catch (err) {
@@ -70,3 +80,51 @@ export const clearHinkal = () => {
   cached = null;
   pending = null;
 };
+
+export async function getArcPrivateUsdcBalance() {
+  const hinkal = getHinkal();
+
+  if (!hinkal) {
+    throw new Error('Hinkal is not initialized.');
+  }
+
+  const chainId = 5042002;
+  const usdcAddress = '0x3600000000000000000000000000000000000000';
+
+  const balances = await hinkal.getTotalBalances(
+    [chainId],
+    true,
+    true,
+  );
+
+  const chainBalances = balances.get(chainId) ?? [];
+
+  const usdc = chainBalances.find(
+    (token) =>
+      token.erc20Address.toLowerCase() === usdcAddress.toLowerCase(),
+  );
+
+  return {
+    chainId,
+    tokenAddress: usdcAddress,
+    balanceRaw: usdc?.balance ?? 0n,
+    balance: Number(usdc?.balance ?? 0n) / 1_000_000,
+  };
+}
+
+
+export async function getArcStuckBalances() {
+  const hinkal = getHinkal();
+
+  if (!hinkal) {
+    throw new Error('Hinkal is not initialized.');
+  }
+
+  const balances = await hinkal.getStuckShieldedBalances(
+    [5042002],
+    true,
+    true,
+  );
+
+  return balances.get(5042002) ?? [];
+}
