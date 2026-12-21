@@ -1,85 +1,36 @@
 import { useAccount } from 'wagmi';
+import type { Connector } from 'wagmi';
 import { useEffect, useState } from 'react';
-import { isAddress } from 'viem';
+import { getAddress, isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
 import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
-import { showErr, runSignTests } from '../lib/debug';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
+type ProviderRequest = { method: string; params?: unknown };
+type RequestProvider = { request: (args: ProviderRequest) => Promise<unknown> };
 
 // Shared across every component that calls useHinkal(), so only one init runs at a time
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
-let signTestsRan = false;
+const normalizedProviders = new WeakSet<object>();
 
-async function attachLogger(connector: any) {
-  const provider: any = await connector.getProvider();
-  if (!provider || provider.__logged) return;
+async function normalizeSignRequests(connector: Connector) {
+  const provider = (await connector.getProvider()) as RequestProvider;
+  if (normalizedProviders.has(provider)) return;
   const orig = provider.request.bind(provider);
 
-  try {
-    let accounts: unknown = 'n/a';
-    try {
-      accounts = await provider.request({ method: 'eth_accounts' });
-    } catch (e: any) {
-      accounts = 'ERR ' + (e?.message ?? e);
-    }
-    showErr(
-      'PROVIDER INFO',
-      new Error(
-        JSON.stringify(
-          {
-            connectorId: connector.id,
-            connectorName: connector.name,
-            hasSession: !!provider.session,
-            isWalletConnect: !!provider.isWalletConnect,
-            isMetaMask: !!provider.isMetaMask,
-            userAgent: navigator.userAgent,
-            accounts,
-          },
-          null,
-          1,
-        ),
-      ),
-    );
-  } catch {}
-
-  provider.request = async (args: any) => {
-    if (args?.method === 'personal_sign' && Array.isArray(args.params)) {
-      const [msg, addr] = args.params as [string, string];
-      const attempts: unknown[][] = [
-        args.params,
-        [msg, String(addr).toLowerCase()],
-        [String(addr).toLowerCase(), msg],
-      ];
-
-      let lastErr: unknown;
-      for (let i = 0; i < attempts.length; i++) {
-        try {
-          return await orig({ ...args, params: attempts[i] });
-        } catch (e: any) {
-          lastErr = e;
-          const invalidParams =
-            e?.code === -32602 || /must provide an Ethereum address/i.test(e?.message ?? '');
-          if (!invalidParams) throw e;
-          showErr(
-            `personal_sign attempt ${i + 1} rejected (strict address valid: ${isAddress(addr)})`,
-            e,
-          );
-        }
+  provider.request = async (args) => {
+    const params = args.params;
+    if (args.method === 'personal_sign' && Array.isArray(params)) {
+      const [message, account, ...rest]: unknown[] = params;
+      if (typeof account === 'string' && isAddress(account)) {
+        return orig({ ...args, params: [message, getAddress(account), ...rest] });
       }
-      throw lastErr;
     }
-
-    try {
-      return await orig(args);
-    } catch (e) {
-      showErr(`RPC FAILED: ${args?.method} ${JSON.stringify(args?.params)}`, e);
-      throw e;
-    }
+    return orig(args);
   };
 
-  provider.__logged = true;
+  normalizedProviders.add(provider);
 }
 
 export function useHinkal() {
@@ -128,18 +79,7 @@ export function useHinkal() {
     }
 
     if (!pendingInit) {
-      pendingInit = attachLogger(connector)
-        .catch(() => {
-          // logging must never block init
-        })
-        .then(async () => {
-          if (signTestsRan) return;
-          signTestsRan = true;
-          await runSignTests(connector, currentAddress);
-        })
-        .catch(() => {
-          // tests must never block init
-        })
+      pendingInit = normalizeSignRequests(connector)
         .then(() => initHinkal(connector, wagmiConfig))
         .then(() => {
           initializedFor = key;
@@ -157,7 +97,7 @@ export function useHinkal() {
         if (!cancelled) setStatus('ready');
       })
       .catch((e: unknown) => {
-        showErr('Hinkal init failed', e);
+        console.error('Hinkal init failed:', e);
         if (!cancelled) {
           setStatus('error');
           setError(e instanceof Error ? e.message : 'Could not initialise Hinkal');
