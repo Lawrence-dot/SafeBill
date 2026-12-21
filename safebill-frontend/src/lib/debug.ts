@@ -26,3 +26,37 @@ export function showErr(label: string, e: unknown) {
   box.textContent +=
     `\n---\n${label}\n${err?.message ?? String(err)}\nCAUSE: ${cause}\n${err?.stack ?? ''}\n`;
 }
+
+// TEMPORARY: signs a plain message outside Hinkal to see whether the wallet itself rejects personal_sign.
+export async function runSignTests(connector: any, address: string) {
+  const text = 'SafeBill sign test';
+  const hex =
+    '0x' +
+    Array.from(new TextEncoder().encode(text))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  const eth: any = (window as any).ethereum;
+  const prov: any = await connector.getProvider();
+
+  showErr('same provider object?', new Error(String(prov === eth)));
+
+  const tests: [string, any, string][] = [
+    ['connector provider, text', prov, text],
+    ['connector provider, hex', prov, hex],
+    ['window.ethereum, text', eth, text],
+    ['window.ethereum, hex', eth, hex],
+  ];
+
+  for (const [label, p, msg] of tests) {
+    if (!p) {
+      showErr(`TEST ${label}`, new Error('provider missing'));
+      continue;
+    }
+    try {
+      const sig = await p.request({ method: 'personal_sign', params: [msg, address] });
+      showErr(`TEST ${label}: OK`, new Error(String(sig).slice(0, 20)));
+    } catch (e: any) {
+      showErr(`TEST ${label}: FAILED code=${e?.code}`, e);
+    }
+  }
+}

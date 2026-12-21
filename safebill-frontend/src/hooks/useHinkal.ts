@@ -3,15 +3,14 @@ import { useEffect, useState } from 'react';
 import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
 import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
-import { showErr } from '../lib/debug';
+import { showErr, runSignTests } from '../lib/debug';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
 // Shared across every component that calls useHinkal(), so only one init runs at a time
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
-
-
+let signTestsRan = false;
 
 async function attachLogger(connector: any) {
   const provider: any = await connector.getProvider();
@@ -19,42 +18,39 @@ async function attachLogger(connector: any) {
   const orig = provider.request.bind(provider);
 
   try {
-  let accounts: unknown = 'n/a';
-  try {
-    accounts = await provider.request({ method: 'eth_accounts' });
-  } catch (e: any) {
-    accounts = 'ERR ' + (e?.message ?? e);
-  }
-  showErr(
-    'PROVIDER INFO',
-    new Error(
-      JSON.stringify(
-        {
-          connectorId: connector.id,
-          connectorName: connector.name,
-          hasSession: !!provider.session,
-          isWalletConnect: !!provider.isWalletConnect,
-          isMetaMask: !!provider.isMetaMask,
-          isTrust: !!(provider.isTrust || provider.isTrustWallet),
-          isCoinbase: !!provider.isCoinbaseWallet,
-          userAgent: navigator.userAgent,
-          accounts,
-        },
-        null,
-        1,
+    let accounts: unknown = 'n/a';
+    try {
+      accounts = await provider.request({ method: 'eth_accounts' });
+    } catch (e: any) {
+      accounts = 'ERR ' + (e?.message ?? e);
+    }
+    showErr(
+      'PROVIDER INFO',
+      new Error(
+        JSON.stringify(
+          {
+            connectorId: connector.id,
+            connectorName: connector.name,
+            hasSession: !!provider.session,
+            isWalletConnect: !!provider.isWalletConnect,
+            isMetaMask: !!provider.isMetaMask,
+            userAgent: navigator.userAgent,
+            accounts,
+          },
+          null,
+          1,
+        ),
       ),
-    ),
-  );
-} catch {}
-
+    );
+  } catch {}
 
   provider.request = async (args: any) => {
     if (args?.method === 'personal_sign' && Array.isArray(args.params)) {
       const [msg, addr] = args.params as [string, string];
       const attempts: unknown[][] = [
-        args.params,                       // as sent by Hinkal
-        [msg, String(addr).toLowerCase()], // lowercase avoids checksum validation
-        [String(addr).toLowerCase(), msg], // swapped order, accepted by some wallets
+        args.params,
+        [msg, String(addr).toLowerCase()],
+        [String(addr).toLowerCase(), msg],
       ];
 
       let lastErr: unknown;
@@ -63,8 +59,9 @@ async function attachLogger(connector: any) {
           return await orig({ ...args, params: attempts[i] });
         } catch (e: any) {
           lastErr = e;
-          const invalidParams = e?.code === -32602 || /must provide an Ethereum address/i.test(e?.message ?? '');
-          if (!invalidParams) throw e; // user rejected, etc.: stop here
+          const invalidParams =
+            e?.code === -32602 || /must provide an Ethereum address/i.test(e?.message ?? '');
+          if (!invalidParams) throw e;
           showErr(
             `personal_sign attempt ${i + 1} rejected (strict address valid: ${isAddress(addr)})`,
             e,
@@ -134,6 +131,14 @@ export function useHinkal() {
       pendingInit = attachLogger(connector)
         .catch(() => {
           // logging must never block init
+        })
+        .then(async () => {
+          if (signTestsRan) return;
+          signTestsRan = true;
+          await runSignTests(connector, currentAddress);
+        })
+        .catch(() => {
+          // tests must never block init
         })
         .then(() => initHinkal(connector, wagmiConfig))
         .then(() => {
