@@ -19,17 +19,26 @@ async function attachLogger(connector: any) {
   const orig = provider.request.bind(provider);
 
   try {
-  const s = provider.session;
+  let accounts: unknown = 'n/a';
+  try {
+    accounts = await provider.request({ method: 'eth_accounts' });
+  } catch (e: any) {
+    accounts = 'ERR ' + (e?.message ?? e);
+  }
   showErr(
-    'SESSION INFO',
+    'PROVIDER INFO',
     new Error(
       JSON.stringify(
         {
-          wallet: s?.peer?.metadata?.name,
-          providerChainId: provider.chainId,
-          accounts: s?.namespaces?.eip155?.accounts,
-          chains: s?.namespaces?.eip155?.chains,
-          methods: s?.namespaces?.eip155?.methods,
+          connectorId: connector.id,
+          connectorName: connector.name,
+          hasSession: !!provider.session,
+          isWalletConnect: !!provider.isWalletConnect,
+          isMetaMask: !!provider.isMetaMask,
+          isTrust: !!(provider.isTrust || provider.isTrustWallet),
+          isCoinbase: !!provider.isCoinbaseWallet,
+          userAgent: navigator.userAgent,
+          accounts,
         },
         null,
         1,
@@ -37,6 +46,7 @@ async function attachLogger(connector: any) {
     ),
   );
 } catch {}
+
 
   provider.request = async (args: any) => {
     if (args?.method === 'personal_sign' && Array.isArray(args.params)) {
