@@ -20,6 +20,7 @@ import { ReceiptCard } from '../components/invoices/ReceiptCard';
 import { useProfile } from '../hooks/useProfile';
 import { GenerateReceiptForm } from '../components/invoices/GenerateReceiptForm';
 import { buildPaymentUri, explorerAddressUrl, explorerTxUrl } from '../api/paymenturi';
+
 type View = 'private' | 'public';
 
 export function InvoiceDetailPage() {
@@ -68,11 +69,19 @@ export function InvoiceDetailPage() {
   });
 
   const generateReceiptMutation = useMutation({
-    mutationFn: (payload: {
-      paymentEventId: string;
-      issuerName: string;
-      notes: string | null;
-    }) => receiptsApi.generate(payload),
+    mutationFn: (payload: { paymentEventId: string; notes: string | null }) => {
+      const issuer = profile?.businessName?.trim();
+      if (!issuer) {
+        throw new Error(
+          'Set your business name in Settings before generating receipts.',
+        );
+      }
+      return receiptsApi.generate({
+        paymentEventId: payload.paymentEventId,
+        issuerName: issuer,
+        notes: payload.notes,
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invoice', id] });
       queryClient.invalidateQueries({ queryKey: ['receipts'] });
@@ -414,6 +423,8 @@ function SettlementReceiptBlock({
 }) {
   const queryClient = useQueryClient();
   const [generating, setGenerating] = useState(false);
+  const { data: profile } = useProfile();
+  const hasBusinessName = !!profile?.businessName?.trim();
 
   const { data: settlement, isLoading } = useQuery<Receipt | null>({
     queryKey: ['settlement-receipt', invoiceId],
@@ -430,8 +441,18 @@ function SettlementReceiptBlock({
   });
 
   const generateMutation = useMutation({
-    mutationFn: (payload: { issuerName: string; notes: string | null }) =>
-      receiptsApi.generateSettlement(invoiceId, payload),
+    mutationFn: (payload: { notes: string | null }) => {
+      const issuer = profile?.businessName?.trim();
+      if (!issuer) {
+        throw new Error(
+          'Set your business name in Settings before generating receipts.',
+        );
+      }
+      return receiptsApi.generateSettlement(invoiceId, {
+        issuerName: issuer,
+        notes: payload.notes,
+      });
+    },
     onSuccess: (created) => {
       queryClient.setQueryData(['settlement-receipt', invoiceId], created);
       queryClient.invalidateQueries({ queryKey: ['receipts'] });
@@ -482,6 +503,23 @@ function SettlementReceiptBlock({
     );
   }
 
+  if (!hasBusinessName) {
+    return (
+      <Card>
+        <h2 className="mb-2 text-sm font-medium">Full payment receipt</h2>
+        <p className="mb-2 text-xs text-text-muted">
+          Set your business name in Settings before generating receipts.
+        </p>
+        <Link
+          to="/app/settings"
+          className="text-xs text-text underline hover:text-accent"
+        >
+          Open Settings →
+        </Link>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <h2 className="mb-2 text-sm font-medium">Full payment receipt</h2>
@@ -518,6 +556,9 @@ function PaymentRow({
     },
     enabled: !!payment.receiptId,
   });
+
+  const { data: profile } = useProfile();
+  const hasBusinessName = !!profile?.businessName?.trim();
 
   const fmt = (n: number) =>
     n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -593,9 +634,24 @@ function PaymentRow({
       >
         {payment.txHash} ↗
       </a>
-      <Button onClick={() => setGeneratingFor(payment.id)}>
-        Generate receipt
-      </Button>
+
+      {hasBusinessName ? (
+        <Button onClick={() => setGeneratingFor(payment.id)}>
+          Generate receipt
+        </Button>
+      ) : (
+        <>
+          <p className="mb-2 text-xs text-text-muted">
+            Set your business name in Settings before generating receipts.
+          </p>
+          <Link
+            to="/app/settings"
+            className="text-xs text-text underline hover:text-accent"
+          >
+            Open Settings →
+          </Link>
+        </>
+      )}
     </Card>
   );
 }
