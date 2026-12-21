@@ -40,6 +40,7 @@ export function useHinkal() {
   const { address, chainId, connector, status: accountStatus } = useAccount();
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [requiresWalletConnect, setRequiresWalletConnect] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +51,8 @@ export function useHinkal() {
       initializedFor = null;
       pendingInit = null;
       setStatus('idle');
+      setError(null);
+      setRequiresWalletConnect(false);
       return;
     }
 
@@ -93,6 +96,7 @@ export function useHinkal() {
 
     setStatus('initializing');
     setError(null);
+    setRequiresWalletConnect(false);
 
     pendingInit
       .then(() => {
@@ -106,14 +110,15 @@ export function useHinkal() {
             connector?.name === 'MetaMask' &&
             typeof navigator !== 'undefined' &&
             /MetaMaskMobile/i.test(navigator.userAgent);
+          const shouldUseWalletConnect =
+            isMetaMaskMobile && isInvalidAddressRpcError(e);
 
-          setError(
-            isMetaMaskMobile && isInvalidAddressRpcError(e)
-              ? "MetaMask's in-app browser rejected SafeBill's signing request. Open SafeBill in Safari and connect to MetaMask using WalletConnect."
-              : e instanceof Error
-                ? e.message
-                : 'Could not initialise Hinkal',
-          );
+          setRequiresWalletConnect(shouldUseWalletConnect);
+          setError(shouldUseWalletConnect
+            ? "MetaMask Mobile rejected the signing request. You can try connecting with WalletConnect instead."
+            : e instanceof Error
+              ? e.message
+              : 'Could not initialise Hinkal');
         }
       });
 
@@ -122,5 +127,5 @@ export function useHinkal() {
     };
   }, [accountStatus, address, chainId, connector]);
 
-  return { status, error, session: getHinkal() };
+  return { status, error, requiresWalletConnect, session: getHinkal() };
 }
