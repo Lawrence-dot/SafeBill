@@ -18,6 +18,26 @@ async function attachLogger(connector: any) {
   if (!provider || provider.__logged) return;
   const orig = provider.request.bind(provider);
 
+  try {
+  const s = provider.session;
+  showErr(
+    'SESSION INFO',
+    new Error(
+      JSON.stringify(
+        {
+          wallet: s?.peer?.metadata?.name,
+          providerChainId: provider.chainId,
+          accounts: s?.namespaces?.eip155?.accounts,
+          chains: s?.namespaces?.eip155?.chains,
+          methods: s?.namespaces?.eip155?.methods,
+        },
+        null,
+        1,
+      ),
+    ),
+  );
+} catch {}
+
   provider.request = async (args: any) => {
     if (args?.method === 'personal_sign' && Array.isArray(args.params)) {
       const [msg, addr] = args.params as [string, string];
