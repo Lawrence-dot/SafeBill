@@ -1,6 +1,6 @@
 import { createAppKit } from '@reown/appkit/react';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
-import { binanceSmartChain, sepolia } from '@reown/appkit/networks';
+import { bsc, sepolia } from '@reown/appkit/networks';
 
 const projectId = import.meta.env.VITE_WC_PROJECT_ID as string | undefined;
 
@@ -10,7 +10,7 @@ if (!projectId) {
   );
 }
 
-const networks = [sepolia, binanceSmartChain] as const;
+const networks = [sepolia, bsc] as const;
 
 export const wagmiAdapter = new WagmiAdapter({
   networks: [...networks],
