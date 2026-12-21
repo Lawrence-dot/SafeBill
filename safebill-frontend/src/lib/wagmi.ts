@@ -26,12 +26,11 @@ createAppKit({
   projectId,
   metadata: {
     name: 'SafeBill',
-    description: 'Private invoicing and receipts on BNB Chain',
+    description: 'Private invoicing and receipts for freelancers.',
     // Must match a domain in your Reown dashboard's allowed list.
     // For production, consider hardcoding your real URL here.
     url: window.location.origin,
-    // PNG is more reliable than .ico in mobile wallets
-    icons: [`${window.location.origin}/favicon.png`],
+    icons: [`${window.location.origin}/favicon.svg`],
   },
   features: {
     analytics: false,
