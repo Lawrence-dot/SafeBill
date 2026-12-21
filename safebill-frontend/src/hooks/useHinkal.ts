@@ -4,6 +4,7 @@ import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
 import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
 import { showErr } from '../lib/debug';
+import { isAddress } from 'viem';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
@@ -11,12 +12,39 @@ type Status = 'idle' | 'initializing' | 'ready' | 'error';
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
 
-// TEMPORARY: logs any wallet request that fails, with its method and params
+
+
 async function attachLogger(connector: any) {
   const provider: any = await connector.getProvider();
   if (!provider || provider.__logged) return;
   const orig = provider.request.bind(provider);
+
   provider.request = async (args: any) => {
+    if (args?.method === 'personal_sign' && Array.isArray(args.params)) {
+      const [msg, addr] = args.params as [string, string];
+      const attempts: unknown[][] = [
+        args.params,                       // as sent by Hinkal
+        [msg, String(addr).toLowerCase()], // lowercase avoids checksum validation
+        [String(addr).toLowerCase(), msg], // swapped order, accepted by some wallets
+      ];
+
+      let lastErr: unknown;
+      for (let i = 0; i < attempts.length; i++) {
+        try {
+          return await orig({ ...args, params: attempts[i] });
+        } catch (e: any) {
+          lastErr = e;
+          const invalidParams = e?.code === -32602 || /must provide an Ethereum address/i.test(e?.message ?? '');
+          if (!invalidParams) throw e; // user rejected, etc.: stop here
+          showErr(
+            `personal_sign attempt ${i + 1} rejected (strict address valid: ${isAddress(addr)})`,
+            e,
+          );
+        }
+      }
+      throw lastErr;
+    }
+
     try {
       return await orig(args);
     } catch (e) {
@@ -24,6 +52,7 @@ async function attachLogger(connector: any) {
       throw e;
     }
   };
+
   provider.__logged = true;
 }
 
