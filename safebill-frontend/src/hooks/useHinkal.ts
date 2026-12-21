@@ -3,12 +3,29 @@ import { useEffect, useState } from 'react';
 import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
 import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
+import { showErr } from '../lib/debug';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
 // Shared across every component that calls useHinkal(), so only one init runs at a time
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
+
+// TEMPORARY: logs any wallet request that fails, with its method and params
+async function attachLogger(connector: any) {
+  const provider: any = await connector.getProvider();
+  if (!provider || provider.__logged) return;
+  const orig = provider.request.bind(provider);
+  provider.request = async (args: any) => {
+    try {
+      return await orig(args);
+    } catch (e) {
+      showErr(`RPC FAILED: ${args?.method} ${JSON.stringify(args?.params)}`, e);
+      throw e;
+    }
+  };
+  provider.__logged = true;
+}
 
 export function useHinkal() {
   const { address, chainId, connector, status: accountStatus } = useAccount();
@@ -56,7 +73,11 @@ export function useHinkal() {
     }
 
     if (!pendingInit) {
-      pendingInit = initHinkal(connector, wagmiConfig)
+      pendingInit = attachLogger(connector)
+        .catch(() => {
+          // logging must never block init
+        })
+        .then(() => initHinkal(connector, wagmiConfig))
         .then(() => {
           initializedFor = key;
         })
@@ -73,6 +94,7 @@ export function useHinkal() {
         if (!cancelled) setStatus('ready');
       })
       .catch((e: unknown) => {
+        showErr('Hinkal init failed', e);
         if (!cancelled) {
           setStatus('error');
           setError(e instanceof Error ? e.message : 'Could not initialise Hinkal');
