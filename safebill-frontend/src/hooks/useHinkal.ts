@@ -4,7 +4,6 @@ import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
 import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
 import { showErr } from '../lib/debug';
-import { isAddress } from 'viem';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
