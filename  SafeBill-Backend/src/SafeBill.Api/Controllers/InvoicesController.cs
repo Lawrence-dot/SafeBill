@@ -213,7 +213,7 @@ public class InvoicesController(
 
         await emailService.SendEmailAsync(
             request.ToEmail,
-            $"Invoice {document.InvoiceNumber} from SafeBill",
+            $"Invoice {document.InvoiceNumber} from {document.IssuerName}",
             htmlBody,
             new EmailAttachment(document.FileName, document.Content),
             cancellationToken);

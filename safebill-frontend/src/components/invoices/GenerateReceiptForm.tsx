@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
-import { loadSettings } from '../../lib/settings';
+import { useProfile } from '../../hooks/useProfile';
 
 interface Props {
   onSubmit: (payload: {
@@ -13,9 +13,19 @@ interface Props {
 }
 
 export function GenerateReceiptForm({ onSubmit, onCancel, submitting }: Props) {
-  const [issuerName, setIssuerName] = useState(() => loadSettings().defaultIssuerName);
+  const { data: profile } = useProfile();
+  const [issuerName, setIssuerName] = useState('');
+  const [touched, setTouched] = useState(false);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  // Pre-fill from the profile's business name once, unless the user has
+  // already started typing.
+  useEffect(() => {
+    if (!touched && profile?.businessName) {
+      setIssuerName(profile.businessName);
+    }
+  }, [profile?.businessName, touched]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,9 +51,12 @@ export function GenerateReceiptForm({ onSubmit, onCancel, submitting }: Props) {
       <Input
         id="receipt-issuer"
         label="Your name or business"
-        placeholder="Acme Freelance Studio"
+        placeholder="Acme Technologies"
         value={issuerName}
-        onChange={(e) => setIssuerName(e.target.value)}
+        onChange={(e) => {
+          setIssuerName(e.target.value);
+          setTouched(true);
+        }}
         error={error ?? undefined}
       />
 

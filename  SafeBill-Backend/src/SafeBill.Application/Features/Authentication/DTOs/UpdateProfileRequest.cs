@@ -8,4 +8,5 @@ public record UpdateProfileRequest(
     string? PrimaryGoal,
     bool? Onboarded,
     string? ReceiptBorderColor,
-    string? ReceiptLogoDataUrl);
+    string? ReceiptLogoDataUrl,
+    string? BusinessName = null);

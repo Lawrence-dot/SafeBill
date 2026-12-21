@@ -14,4 +14,5 @@ public record UserResponse
     public DateTime CreatedAt { get; init; }
     public string? ReceiptBorderColor { get; init; }
     public string? ReceiptLogoDataUrl { get; init; }
+    public string? BusinessName { get; init; }
 }

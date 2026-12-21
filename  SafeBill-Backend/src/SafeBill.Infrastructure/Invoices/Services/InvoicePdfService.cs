@@ -42,9 +42,17 @@ public sealed class InvoicePdfService(AppDbContext db)
             .FirstOrDefaultAsync(item => item.Id == userId, cancellationToken);
 
         var invoiceNumber = CreateInvoiceNumber(invoice.Id);
-        var issuerName = string.IsNullOrWhiteSpace(user?.FullName)
-            ? "SafeBill business"
-            : user.FullName.Trim();
+        var issuerName = user?.BusinessName?.Trim();
+
+        if (string.IsNullOrWhiteSpace(issuerName))
+        {
+            issuerName = string.IsNullOrWhiteSpace(user?.WalletAddress)
+                ? user?.FullName?.Trim()
+                : null;
+        }
+
+        if (string.IsNullOrWhiteSpace(issuerName))
+            issuerName = "Your business";
 
         return new InvoicePdfDocument(
             invoiceNumber,

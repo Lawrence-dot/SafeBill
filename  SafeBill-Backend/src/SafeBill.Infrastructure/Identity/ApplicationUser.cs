@@ -21,5 +21,6 @@ public class ApplicationUser : IdentityUser<Guid>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? WalletAddress { get; set; }   
     public string? ReceiptBorderColor { get; set; }
-public string? ReceiptLogoDataUrl { get; set; }
+    public string? ReceiptLogoDataUrl { get; set; }
+    public string? BusinessName { get; set; }
 }

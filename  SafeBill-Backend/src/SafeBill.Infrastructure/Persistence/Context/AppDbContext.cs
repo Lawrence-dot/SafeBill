@@ -109,6 +109,9 @@ public class AppDbContext(
                 .IsUnique()
                 .HasFilter("[WalletAddress] IS NOT NULL");
 
+                entity.Property(x => x.BusinessName)
+                    .HasMaxLength(120);
+
         });
 
         modelBuilder.Entity<ApplicationUser>()

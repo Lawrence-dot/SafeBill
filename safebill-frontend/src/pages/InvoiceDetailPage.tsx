@@ -17,6 +17,7 @@ import { StatusBadge } from '../components/ui/Badge';
 import { Redaction } from '../components/ui/Redaction';
 import { EmailPromptModal } from '../components/ui/EmailPromptModal';
 import { ReceiptCard } from '../components/invoices/ReceiptCard';
+import { useProfile } from '../hooks/useProfile';
 import { GenerateReceiptForm } from '../components/invoices/GenerateReceiptForm';
 import { buildPaymentUri, explorerAddressUrl, explorerTxUrl } from '../api/paymenturi';
 type View = 'private' | 'public';
@@ -25,6 +26,7 @@ export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: profile } = useProfile();
 
   const [view, setView] = useState<View>('private');
   const [editing, setEditing] = useState(false);
@@ -207,6 +209,18 @@ export function InvoiceDetailPage() {
               />
             ) : (
               <dl className="flex flex-col gap-4">
+                <Row label="Issued by" hidden={false}>
+                  {profile?.businessName ? (
+                    profile.businessName
+                  ) : (
+                    <Link
+                      to="/app/settings"
+                      className="text-xs text-text-muted underline hover:text-text"
+                    >
+                      Set your business name
+                    </Link>
+                  )}
+                </Row>
                 <Row label="Client" hidden={isPublic}>{invoice.clientRef}</Row>
                 <Row label="Amount" hidden={isPublic}>
                   <span className="font-mono tabular">

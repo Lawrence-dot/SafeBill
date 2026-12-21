@@ -460,6 +460,19 @@ public class AuthService(
             }
         }
 
+        if (request.BusinessName is not null)
+        {
+            var businessName = request.BusinessName.Trim();
+
+            if (businessName.Length > 120)
+                throw new ValidationException(
+                    "Business name must be 120 characters or fewer.");
+
+            user.BusinessName = string.IsNullOrWhiteSpace(businessName)
+                ? null
+                : businessName;
+        }
+
         var result = await userManager.UpdateAsync(user);
 
         if (!result.Succeeded)
@@ -568,6 +581,7 @@ public class AuthService(
             CreatedAt = user.CreatedAt,
             ReceiptBorderColor = user.ReceiptBorderColor,
             ReceiptLogoDataUrl = user.ReceiptLogoDataUrl,
+            BusinessName = user.BusinessName,
         };
     }
 

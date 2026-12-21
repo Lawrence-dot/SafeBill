@@ -12,6 +12,7 @@ import {
   MonthlyChart,
   TopClientsChart,
 } from '../components/dashboard/Charts';
+import { useProfile } from '../hooks/useProfile';
 import { QuickCreateInvoice } from '../components/invoices/QuickCreateinvoice';
 
 export function DashboardPage() {
@@ -19,6 +20,7 @@ export function DashboardPage() {
     queryKey: ['invoices', { includePayments: true }],
     queryFn: () => invoicesApi.list({ includePayments: true }),
   });
+  const { data: profile } = useProfile();
 
   if (isLoading) return <Spinner />;
 
@@ -31,6 +33,9 @@ export function DashboardPage() {
     <div className="max-w-6xl">
       <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
         <h1 className="text-2xl font-medium tracking-tight">Dashboard</h1>
+            {profile?.businessName && (
+          <p className="mt-1 text-sm font-medium">{profile.businessName}</p>
+        )}
         <p className="mt-2 text-sm text-text-muted">
           Balances, activity, and a fresh invoice one click away.
         </p>
