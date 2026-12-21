@@ -4,6 +4,13 @@ import { receiptsApi } from '../api/receipts';
 import { Card } from '../components/ui/Card';
 import { Spinner } from '../components/ui/Spinner';
 
+// Shared by the header and the rows so the columns line up from sm upwards
+const columns =
+  'sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_6rem_1rem]';
+
+const fmt = (n: number) =>
+  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function ReceiptsPage() {
   const { data: receipts = [], isLoading } = useQuery({
     queryKey: ['receipts'],
@@ -12,12 +19,9 @@ export function ReceiptsPage() {
 
   if (isLoading) return <Spinner />;
 
-  const fmt = (n: number) =>
-    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
   return (
-    <div className="max-w-6xl">
-      <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
+    <div className="w-full max-w-6xl">
+      <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-4 sm:pb-6 mb-4">
         <h1 className="text-2xl font-medium tracking-tight">Receipts</h1>
         <p className="mt-2 text-sm text-text-muted">
           Stored proof of each payment received.
@@ -32,43 +36,47 @@ export function ReceiptsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr className="text-left text-xs text-text-muted">
-                  <th className="pb-3 pr-4 font-normal">Receipt</th>
-                  <th className="pb-3 pr-4 font-normal">Client</th>
-                  <th className="pb-3 pr-4 font-normal">Amount</th>
-                  <th className="pb-3 pr-4 font-normal hidden sm:table-cell">Paid</th>
-                  <th className="pb-3 font-normal"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {receipts.map((r) => (
-                  <tr key={r.id} className="border-t border-line">
-                    <td className="py-3 pr-4 font-mono text-xs tabular">
-                      {r.receiptNumber}
-                    </td>
-                    <td className="py-3 pr-4 font-medium">{r.clientName}</td>
-                    <td className="py-3 pr-4 font-mono tabular whitespace-nowrap">
+          <>
+            <div
+              aria-hidden="true"
+              className={`hidden sm:grid ${columns} gap-x-4 pb-3 text-xs text-text-muted`}
+            >
+              <span>Receipt</span>
+              <span>Client</span>
+              <span>Amount</span>
+              <span>Paid</span>
+            </div>
+
+            <ul>
+              {receipts.map((r) => (
+                <li key={r.id} className="border-t border-line first:border-t-0 sm:first:border-t">
+                  <Link
+                    to={`/app/receipts/${r.id}`}
+                    className={`group grid grid-cols-[minmax(0,1fr)_auto] ${columns} items-center gap-x-4 gap-y-1 py-3 text-sm hover:bg-text/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-text`}
+                  >
+                    <span className="col-start-1 row-start-1 truncate font-medium sm:col-start-2">
+                      {r.clientName}
+                    </span>
+                    <span className="col-start-2 row-start-1 text-right font-mono tabular whitespace-nowrap sm:col-start-3 sm:text-left">
                       {fmt(r.amount)} {r.currency}
-                    </td>
-                    <td className="py-3 pr-4 font-mono tabular text-text-muted hidden sm:table-cell whitespace-nowrap">
+                    </span>
+                    <span className="col-start-1 row-start-2 truncate font-mono text-xs tabular text-text-muted sm:row-start-1 sm:text-text">
+                      {r.receiptNumber}
+                    </span>
+                    <span className="col-start-2 row-start-2 text-right font-mono text-xs tabular text-text-muted whitespace-nowrap sm:col-start-4 sm:row-start-1 sm:text-left sm:text-sm">
                       {new Date(r.paidAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-3 text-right">
-                      <Link
-                        to={`/app/receipts/${r.id}`}
-                        className="text-xs text-text-muted hover:text-text"
-                      >
-                        View receipt →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="hidden text-text-muted group-hover:text-text sm:col-start-5 sm:row-start-1 sm:block"
+                    >
+                      →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Card>
     </div>

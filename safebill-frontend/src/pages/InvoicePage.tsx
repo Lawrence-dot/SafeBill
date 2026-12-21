@@ -9,6 +9,10 @@ import { StatusBadge } from '../components/ui/Badge';
 
 type Filter = 'all' | InvoiceStatus;
 
+// Shared by the header and the rows so the columns line up from sm upwards
+const columns =
+  'sm:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_6rem_6.5rem] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.8fr)_minmax(0,1.2fr)_6rem_6.5rem]';
+
 export function InvoicesPage() {
   const { data: invoices = [], isLoading } = useQuery({
     queryKey: ['invoices'],
@@ -51,7 +55,7 @@ export function InvoicesPage() {
   const filterOptions: Filter[] = ['all', 'pending', 'partiallypaid', 'paid', 'expired'];
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full max-w-6xl">
       <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-medium tracking-tight">Invoices</h1>
@@ -64,14 +68,14 @@ export function InvoicesPage() {
 
       <Card>
         <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div role="tablist" className="flex w-full overflow-x-auto rounded-sm bg-bg p-1 md:w-auto">
+          <div role="tablist" className="flex w-full min-w-0 overflow-x-auto rounded-sm bg-bg p-1 md:w-auto">
             {filterOptions.map((f) => (
               <button
                 key={f}
                 role="tab"
                 aria-selected={filter === f}
                 onClick={() => setFilter(f)}
-                className={`min-h-11 flex-1 whitespace-nowrap rounded-sm px-4 py-2 text-sm transition-colors duration-150 cursor-pointer md:flex-none
+                className={`min-h-11 flex-1 whitespace-nowrap rounded-sm px-3 sm:px-4 py-2 text-sm transition-colors duration-150 cursor-pointer md:flex-none
                   ${filter === f ? 'bg-surface-2 text-text' : 'text-text-muted hover:text-text'}`}
               >
                 {f === 'partiallypaid'
@@ -88,7 +92,7 @@ export function InvoicesPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by client or invoice id"
             aria-label="Search invoices"
-            className="min-h-11 w-full rounded-sm border border-line bg-bg px-3 py-2 text-sm
+            className="min-h-11 w-full rounded-sm border border-line bg-bg px-3 py-2 text-base sm:text-sm
                        text-text placeholder:text-text-muted md:w-72
                        focus:border-accent focus:outline-none"
           />
@@ -103,44 +107,47 @@ export function InvoicesPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[480px] text-sm">
-              <thead>
-                <tr className="text-left text-xs text-text-muted">
-                  <th className="pb-3 pr-4 font-normal">Client</th>
-                  <th className="pb-3 pr-4 font-normal">Amount</th>
-                  <th className="pb-3 pr-4 font-normal hidden md:table-cell">Description</th>
-                  <th className="pb-3 pr-4 font-normal hidden sm:table-cell">Created</th>
-                  <th className="pb-3 font-normal">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((inv) => (
-                  <tr key={inv.id} className="border-t border-line">
-                    <td className="py-3 pr-4 font-medium">
-                      <Link to={`/app/invoices/${inv.id}`} className="hover:text-accent">
-                        {inv.clientRef}
-                      </Link>
-                    </td>
-                    <td className="py-3 pr-4 font-mono tabular whitespace-nowrap">
+          <>
+            <div
+              aria-hidden="true"
+              className={`hidden sm:grid ${columns} gap-x-4 pb-3 text-xs text-text-muted`}
+            >
+              <span>Client</span>
+              <span>Amount</span>
+              <span className="hidden md:block">Description</span>
+              <span>Created</span>
+              <span>Status</span>
+            </div>
+
+            <ul>
+              {filtered.map((inv) => (
+                <li key={inv.id} className="border-t border-line first:border-t-0 sm:first:border-t">
+                  <Link
+                    to={`/app/invoices/${inv.id}`}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto] ${columns} items-center gap-x-4 gap-y-1 py-3 text-sm hover:bg-text/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-text`}
+                  >
+                    <span className="col-start-1 row-start-1 truncate font-medium">
+                      {inv.clientRef}
+                    </span>
+                    <span className="col-start-1 row-start-2 font-mono tabular sm:col-start-2 sm:row-start-1">
                       {fmt(inv.amountPaid)}
                       <span className="text-text-muted"> / {fmt(inv.amount)}</span>
                       <span className="ml-1 text-text-muted">{inv.currency}</span>
-                    </td>
-                    <td className="max-w-xs truncate py-3 pr-4 text-text-muted hidden md:table-cell">
+                    </span>
+                    <span className="hidden truncate text-text-muted md:col-start-3 md:row-start-1 md:block">
                       {inv.memo ?? '—'}
-                    </td>
-                    <td className="py-3 pr-4 font-mono tabular text-text-muted hidden sm:table-cell whitespace-nowrap">
+                    </span>
+                    <span className="col-start-2 row-start-2 justify-self-end font-mono text-xs tabular text-text-muted whitespace-nowrap sm:col-start-3 sm:row-start-1 sm:justify-self-start sm:text-sm md:col-start-4">
                       {new Date(inv.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-3">
+                    </span>
+                    <span className="col-start-2 row-start-1 justify-self-end sm:col-start-4 sm:justify-self-start md:col-start-5">
                       <StatusBadge status={inv.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Card>
     </div>
