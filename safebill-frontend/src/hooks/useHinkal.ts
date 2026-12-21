@@ -1,14 +1,21 @@
+
 import { useAccount } from 'wagmi';
 import { useEffect, useState } from 'react';
 import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
-import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
+import {
+  wagmiConfig,
+  ACTIVE_CHAIN_ID,
+  BNB_CHAIN_ID,
+} from '../lib/wagmi';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
-// Shared across every component that calls useHinkal(), so only one init runs at a time
+// Shared across every component that calls useHinkal(), so only one init runs at a time.
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
+
+const SUPPORTED_CHAIN_IDS = [ACTIVE_CHAIN_ID, BNB_CHAIN_ID];
 
 function isInvalidAddressRpcError(error: unknown) {
   const seen = new Set<object>();
@@ -22,7 +29,12 @@ function isInvalidAddressRpcError(error: unknown) {
       shortMessage?: unknown;
       cause?: unknown;
     };
-    const message = [candidate.message, candidate.details, candidate.shortMessage]
+
+    const message = [
+      candidate.message,
+      candidate.details,
+      candidate.shortMessage,
+    ]
       .filter((part): part is string => typeof part === 'string')
       .join(' ');
 
@@ -38,6 +50,7 @@ function isInvalidAddressRpcError(error: unknown) {
 
 export function useHinkal() {
   const { address, chainId, connector, status: accountStatus } = useAccount();
+
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [requiresWalletConnect, setRequiresWalletConnect] = useState(false);
@@ -45,7 +58,6 @@ export function useHinkal() {
   useEffect(() => {
     let cancelled = false;
 
-    // Real disconnect: wipe everything
     if (accountStatus === 'disconnected') {
       clearHinkal();
       initializedFor = null;
@@ -56,28 +68,27 @@ export function useHinkal() {
       return;
     }
 
-    // Not ready yet (connecting, reconnecting, no address, wrong chain): do nothing
+    const currentChainId = Number(chainId);
+
     if (
       accountStatus !== 'connected' ||
       !connector ||
       !address ||
       !isAddress(address) ||
-      Number(chainId) !== ACTIVE_CHAIN_ID
+      !SUPPORTED_CHAIN_IDS.includes(currentChainId)
     ) {
       setStatus('idle');
       return;
     }
 
-    const currentAddress: string = address;
-    const key = `${currentAddress.toLowerCase()}:${Number(chainId)}`;
+    const currentAddress = address;
+    const key = `${currentAddress.toLowerCase()}:${currentChainId}`;
 
-    // Already initialized for this account and chain
     if (getHinkal() && initializedFor === key) {
       setStatus('ready');
       return;
     }
 
-    // Account or chain changed: drop the old session
     if (initializedFor && initializedFor !== key) {
       clearHinkal();
       initializedFor = null;
@@ -100,25 +111,33 @@ export function useHinkal() {
 
     pendingInit
       .then(() => {
-        if (!cancelled) setStatus('ready');
+        if (!cancelled) {
+          setStatus('ready');
+        }
       })
       .catch((e: unknown) => {
         console.error('Hinkal init failed:', e);
+
         if (!cancelled) {
           setStatus('error');
+
           const isMetaMaskMobile =
             connector?.name === 'MetaMask' &&
             typeof navigator !== 'undefined' &&
             /MetaMaskMobile/i.test(navigator.userAgent);
+
           const shouldUseWalletConnect =
             isMetaMaskMobile && isInvalidAddressRpcError(e);
 
           setRequiresWalletConnect(shouldUseWalletConnect);
-          setError(shouldUseWalletConnect
-            ? "MetaMask Mobile rejected the signing request. You can try connecting with WalletConnect instead."
-            : e instanceof Error
-              ? e.message
-              : 'Could not initialise Hinkal');
+
+          setError(
+            shouldUseWalletConnect
+              ? 'MetaMask Mobile rejected the signing request. You can try connecting with WalletConnect instead.'
+              : e instanceof Error
+                ? e.message
+                : 'Could not initialise Hinkal',
+          );
         }
       });
 
@@ -127,5 +146,10 @@ export function useHinkal() {
     };
   }, [accountStatus, address, chainId, connector]);
 
-  return { status, error, requiresWalletConnect, session: getHinkal() };
+  return {
+    status,
+    error,
+    requiresWalletConnect,
+    session: getHinkal(),
+  };
 }

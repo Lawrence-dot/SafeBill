@@ -60,7 +60,7 @@ export function BalanceCards() {
     refetch,
   } = useBalances();
 
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
 
   const [hidden, setHidden] = useState(
     () => loadSettings().hideBalancesByDefault
@@ -194,13 +194,25 @@ export function BalanceCards() {
       setSuccess('');
       setWithdrawing(true);
 
+      const expectedChainId = isUsdtWithdrawal
+        ? BNB_CHAIN_ID
+        : ARC_CHAIN_ID;
+
+      if (Number(chainId) !== expectedChainId) {
+        throw new Error(
+          `Please switch your wallet to ${
+            isUsdtWithdrawal ? 'BNB Chain Mainnet' : 'Arc Testnet'
+          } before withdrawing.`
+        );
+      }
+
       const authorization = await transactionsApi.authorizeWithdrawal({
         pin,
         grossAmount: Number(formatWithdrawalAmount(preview.grossAmount)),
         feeAmount: Number(formatWithdrawalAmount(preview.feeAmount)),
         netAmount: Number(formatWithdrawalAmount(preview.netAmount)),
         recipientAddress: recipient.trim(),
-        chainId: isUsdtWithdrawal ? BNB_CHAIN_ID : ARC_CHAIN_ID,
+        chainId: expectedChainId,
         currency: withdrawalCurrency,
       });
 

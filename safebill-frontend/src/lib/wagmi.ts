@@ -23,7 +23,7 @@ export const wagmiConfig = wagmiAdapter.wagmiConfig;
 createAppKit({
   adapters: [wagmiAdapter],
   networks: [...networks],
-  defaultNetwork: arcTestnet,
+  defaultNetwork: bsc,
   projectId,
   metadata: {
     name: 'SafeBill',
@@ -42,6 +42,7 @@ createAppKit({
   },
 });
 
+// Existing Arc defaults retained for Arc-specific functionality.
 export const ACTIVE_CHAIN = arcTestnet;
 export const ACTIVE_CHAIN_ID: number = 5042002;
 export const ACTIVE_NETWORK_NAME = 'arc-testnet' as const;

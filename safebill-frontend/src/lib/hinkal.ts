@@ -3,12 +3,12 @@ import { prepareWagmiHinkal } from '@hinkal/common/providers/prepareWagmiHinkal'
 import { getAccount } from 'wagmi/actions';
 import { isAddress } from 'viem';
 import type { Connector, Config } from 'wagmi';
-import { ACTIVE_NETWORK_NAME, BNB_CHAIN_ID } from './wagmi';
+import { BNB_NETWORK_NAME, BNB_CHAIN_ID } from './wagmi';
 import { ExternalActionId } from '@hinkal/common';
 import type { FeeStructure } from '@hinkal/common';
 
 const hinkalConfig = {
-  defaultNetwork: ACTIVE_NETWORK_NAME,
+  defaultNetwork: BNB_NETWORK_NAME,
   generateProofRemotely: true,
   disableCaching: false,
 };
