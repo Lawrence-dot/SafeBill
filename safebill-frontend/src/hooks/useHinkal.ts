@@ -1,36 +1,39 @@
 import { useAccount } from 'wagmi';
-import type { Connector } from 'wagmi';
 import { useEffect, useState } from 'react';
-import { getAddress, isAddress } from 'viem';
+import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
 import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
-type ProviderRequest = { method: string; params?: unknown };
-type RequestProvider = { request: (args: ProviderRequest) => Promise<unknown> };
 
 // Shared across every component that calls useHinkal(), so only one init runs at a time
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
-const normalizedProviders = new WeakSet<object>();
 
-async function normalizeSignRequests(connector: Connector) {
-  const provider = (await connector.getProvider()) as RequestProvider;
-  if (normalizedProviders.has(provider)) return;
-  const orig = provider.request.bind(provider);
+function isInvalidAddressRpcError(error: unknown) {
+  const seen = new Set<object>();
+  let current = error;
 
-  provider.request = async (args) => {
-    const params = args.params;
-    if (args.method === 'personal_sign' && Array.isArray(params)) {
-      const [message, account, ...rest]: unknown[] = params;
-      if (typeof account === 'string' && isAddress(account)) {
-        return orig({ ...args, params: [message, getAddress(account), ...rest] });
-      }
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const candidate = current as {
+      message?: unknown;
+      details?: unknown;
+      shortMessage?: unknown;
+      cause?: unknown;
+    };
+    const message = [candidate.message, candidate.details, candidate.shortMessage]
+      .filter((part): part is string => typeof part === 'string')
+      .join(' ');
+
+    if (/must provide an Ethereum address/i.test(message)) {
+      return true;
     }
-    return orig(args);
-  };
 
-  normalizedProviders.add(provider);
+    current = candidate.cause;
+  }
+
+  return false;
 }
 
 export function useHinkal() {
@@ -79,8 +82,7 @@ export function useHinkal() {
     }
 
     if (!pendingInit) {
-      pendingInit = normalizeSignRequests(connector)
-        .then(() => initHinkal(connector, wagmiConfig))
+      pendingInit = initHinkal(connector, wagmiConfig)
         .then(() => {
           initializedFor = key;
         })
@@ -100,7 +102,18 @@ export function useHinkal() {
         console.error('Hinkal init failed:', e);
         if (!cancelled) {
           setStatus('error');
-          setError(e instanceof Error ? e.message : 'Could not initialise Hinkal');
+          const isMetaMaskMobile =
+            connector?.name === 'MetaMask' &&
+            typeof navigator !== 'undefined' &&
+            /MetaMaskMobile/i.test(navigator.userAgent);
+
+          setError(
+            isMetaMaskMobile && isInvalidAddressRpcError(e)
+              ? "MetaMask's in-app browser rejected SafeBill's signing request. Open SafeBill in Safari and connect to MetaMask using WalletConnect."
+              : e instanceof Error
+                ? e.message
+                : 'Could not initialise Hinkal',
+          );
         }
       });
 

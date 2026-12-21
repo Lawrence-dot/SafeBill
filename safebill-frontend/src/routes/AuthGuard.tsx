@@ -10,7 +10,7 @@ type SessionState = 'idle' | 'checking' | 'ready' | 'error';
 
 export function AuthGuard() {
   const { isConnected, address, chainId, status: accountStatus } = useAccount();
-  const { status: hinkalStatus } = useHinkal();
+  const { status: hinkalStatus, error: hinkalError } = useHinkal();
   const { signMessageAsync } = useSignMessage();
   const location = useLocation();
 
@@ -78,7 +78,7 @@ export function AuthGuard() {
   if (hinkalStatus === 'error') {
     return (
       <CenteredError
-        message="Could not start a Hinkal session."
+        message={hinkalError ?? 'Could not start a Hinkal session.'}
         action={<Link to="/connect" className="text-text underline">Reconnect</Link>}
       />
     );

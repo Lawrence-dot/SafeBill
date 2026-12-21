@@ -15,7 +15,7 @@ export function ConnectWallet() {
   const { open: isModalOpen } = useAppKitState();
   const { address, isConnected, status } = useAppKitAccount();
   const { chainId } = useAppKitNetwork();
-  const { status: hinkalStatus, error: hinkalError } = useHinkal();
+  const { status: hinkalStatus } = useHinkal();
 
   const tapLock = useRef(false);
 
@@ -66,11 +66,6 @@ export function ConnectWallet() {
           <span className="text-xs text-text-muted">Preparing…</span>
         )}
       </div>
-      {hinkalStatus === 'error' && hinkalError && (
-        <span className="text-xs text-red-400 max-w-[240px] text-right">
-          {hinkalError}
-        </span>
-      )}
     </div>
   );
 }
