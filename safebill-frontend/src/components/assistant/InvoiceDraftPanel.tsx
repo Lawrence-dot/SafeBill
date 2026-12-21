@@ -12,7 +12,6 @@ import { Input } from '../ui/Input';
 
 interface EditedDraft {
   clientRef: string;
-  currency: 'USDC' | 'USDT';
   amount: number;
   memo: string;
 }
@@ -24,7 +23,6 @@ export function InvoiceDraftPanel() {
   const ready = hinkalStatus === 'ready';
 
   const [prompt, setPrompt] = useState('');
-  const [currency, setCurrency] = useState<'USDC' | 'USDT'>('USDC');
   const [draft, setDraft] = useState<InvoiceDraftResponse | null>(null);
   const [edited, setEdited] = useState<EditedDraft | null>(null);
   const [isDrafting, setIsDrafting] = useState(false);
@@ -41,11 +39,10 @@ export function InvoiceDraftPanel() {
     setEdited(null);
 
     try {
-      const response = await aiApi.draftInvoice(prompt.trim(), currency);
+      const response = await aiApi.draftInvoice(prompt.trim(), 'USDC');
       setDraft(response);
       setEdited({
         clientRef: response.clientRef ?? '',
-        currency: response.currency === 'USDT' ? 'USDT' : 'USDC',
         amount: response.amount ?? 0,
         memo: response.memo ?? '',
       });
@@ -83,7 +80,7 @@ export function InvoiceDraftPanel() {
     }
 
     const confirmed = window.confirm(
-      `Create invoice for ${edited.clientRef.trim()} — ${edited.amount} ${edited.currency}?`,
+      `Create invoice for ${edited.clientRef.trim()} — ${edited.amount} USDC?`,
     );
     if (!confirmed) return;
 
@@ -96,7 +93,7 @@ export function InvoiceDraftPanel() {
 
       const invoice = await invoicesApi.create({
         clientRef: edited.clientRef.trim(),
-        currency: edited.currency,
+        currency: 'USDC',
         amount: edited.amount,
         memo: edited.memo.trim(),
         linkId,
@@ -120,7 +117,6 @@ export function InvoiceDraftPanel() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Prompt form */}
       <Card>
         <h2 className="mb-2 text-sm font-medium">Describe the invoice</h2>
         <p className="mb-4 text-xs text-text-muted">
@@ -149,22 +145,10 @@ export function InvoiceDraftPanel() {
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
             <div className="flex flex-col gap-2 sm:w-40">
-              <label htmlFor="draft-currency" className="text-sm text-text-muted">
-                Currency
-              </label>
-              <select
-                id="draft-currency"
-                value={currency}
-                onChange={(e) =>
-                  setCurrency(e.target.value as 'USDC' | 'USDT')
-                }
-                disabled={isDrafting}
-                className="min-h-11 rounded-sm bg-surface border border-line px-3 py-2 text-text
-                           focus:border-accent focus:outline-none disabled:opacity-50"
-              >
-                <option value="USDC">USDC</option>
-                <option value="USDT">USDT</option>
-              </select>
+              <label className="text-sm text-text-muted">Currency</label>
+              <div className="flex min-h-11 items-center rounded-sm border border-line bg-surface px-3 py-2 text-text">
+                USDC
+              </div>
             </div>
 
             <Button type="submit" loading={isDrafting} disabled={!prompt.trim()}>
@@ -178,7 +162,6 @@ export function InvoiceDraftPanel() {
         )}
       </Card>
 
-      {/* Draft preview */}
       {draft && edited && (
         <Card>
           <h2 className="mb-2 text-sm font-medium">Preview</h2>
@@ -213,9 +196,9 @@ export function InvoiceDraftPanel() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_140px]">
               <Input
                 id="draft-amount"
-                label="Amount"
+                label="Amount (USDC)"
                 type="number"
-                step="0.01"
+                step="0.000001"
                 inputMode="decimal"
                 placeholder="150.00"
                 value={edited.amount === 0 ? '' : edited.amount}
@@ -224,22 +207,12 @@ export function InvoiceDraftPanel() {
                 }
                 className="font-mono tabular"
               />
+
               <div className="flex flex-col gap-2">
-                <label htmlFor="draft-preview-currency" className="text-sm text-text-muted">
-                  Currency
-                </label>
-                <select
-                  id="draft-preview-currency"
-                  value={edited.currency}
-                  onChange={(e) =>
-                    updateField('currency', e.target.value as 'USDC' | 'USDT')
-                  }
-                  className="min-h-11 rounded-sm bg-surface border border-line px-3 py-2 text-text
-                             focus:border-accent focus:outline-none"
-                >
-                  <option value="USDC">USDC</option>
-                  <option value="USDT">USDT</option>
-                </select>
+                <label className="text-sm text-text-muted">Currency</label>
+                <div className="flex min-h-11 items-center rounded-sm border border-line bg-surface px-3 py-2 text-text">
+                  USDC
+                </div>
               </div>
             </div>
 

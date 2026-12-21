@@ -1,9 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
-import { DashboardPage } from '../pages/DashboardPage'
 import { InvoiceCreatePage } from '../pages/InvoiceCreatePage'
 import { InvoiceDetailPage } from '../pages/InvoiceDetailPage'
 import { ReceiptsPage } from '../pages/ReceiptsPage'
+import DashboardPage from '../pages/DashboardPage'
 
 export function AppRoutes() {
   return (

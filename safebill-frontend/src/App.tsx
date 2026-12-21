@@ -8,9 +8,9 @@ import { AppShell } from './components/layout/AppShell';
 import { AuthGuard } from './routes/AuthGuard';
 import { LandingPage } from './pages/LandingPage';
 import { ConnectWalletPage } from './pages/ConnectWalletPage';
-import { DashboardPage } from './pages/DashboardPage';
+import DashboardPage from './pages/DashboardPage';
 import { AssistantPage } from './pages/AssistantPage';
-import { InvoicesPage } from './pages/InvoicePage';        // ← singular file, exports plural name
+import { InvoicesPage } from './pages/InvoicePage';       
 import { InvoiceCreatePage } from './pages/InvoiceCreatePage';
 import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
 import { ReceiptsPage } from './pages/ReceiptsPage';
@@ -18,6 +18,7 @@ import { ReceiptDetailPage } from './pages/ReceiptDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { VerifyReceiptPage } from './pages/VerifyReceiptPage';
 import { ThemeProvider, useTheme } from './hooks/useTheme';
+import { TransactionHistoryPage } from './pages/TransactionHistoryPage';
 
 const queryClient = new QueryClient();
 
@@ -54,6 +55,7 @@ export default function App() {
                   <Route path="receipts" element={<ReceiptsPage />} />
                   <Route path="receipts/:id" element={<ReceiptDetailPage />} />
                   <Route path="settings" element={<SettingsPage />} />
+                  <Route path="payments" element={<TransactionHistoryPage />} />
                 </Route>
               </Route>
 

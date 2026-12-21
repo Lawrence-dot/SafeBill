@@ -63,6 +63,12 @@ export const invoicesApi = {
     api.post(`/v1/invoices/${id}/email`, { toEmail }).then((r) => r.data),
 
   pdfUrl: (id: string) => `${api.defaults.baseURL}/v1/invoices/${id}/pdf`,
+
+  exportHistory: (params?: { status?: string; q?: string }) =>
+    api.get('/v1/invoices/export', {
+      params,
+      responseType: 'blob',
+    }).then((r) => r.data),
 };
 
 /**

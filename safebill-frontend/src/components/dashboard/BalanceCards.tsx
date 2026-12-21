@@ -1,31 +1,222 @@
 import { useState } from 'react';
+import { useAccount } from 'wagmi';
+import { Link } from 'react-router-dom';
 import { useBalances } from '../../hooks/useBalances';
+import {
+  formatUsdcAmount,
+  getArcWithdrawalFeePreview,
+  parseUsdcAmount,
+  withdrawArcPrivateUsdc,
+  type WithdrawalFeePreview,
+} from '../../lib/hinkal';
+import { transactionsApi } from '../../api/transactions';
+import { loadSettings } from '../../lib/settings';
 import { Card } from '../ui/Card';
 import { Redaction } from '../ui/Redaction';
+import { Button } from '../ui/Button';
+
+const ARC_CHAIN_ID = 5042002;
 
 export function BalanceCards() {
-  const { public: pub, private: priv, refetch } = useBalances();
-  const [hidden, setHidden] = useState(false);
+  const {
+    public: publicUsdc,
+    private: privateUsdc,
+    refetch,
+  } = useBalances();
 
-  const fmt = (n: number) =>
-    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const { address } = useAccount();
 
-  const showShieldHint = pub.value > 0 && priv.value === 0 && !priv.loading;
+  const [hidden, setHidden] = useState(
+    () => loadSettings().hideBalancesByDefault
+  );
+  const [showWithdraw, setShowWithdraw] = useState(false);
+
+  const [amount, setAmount] = useState('');
+  const [recipient, setRecipient] = useState('');
+  const [pin, setPin] = useState('');
+  const [preview, setPreview] = useState<WithdrawalFeePreview | null>(null);
+
+  const [loadingFee, setLoadingFee] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
+  const [checkingPin, setCheckingPin] = useState(false);
+
+  const fmt = (value: number) =>
+    value.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    });
+
+  const resetWithdrawal = () => {
+    setShowWithdraw(false);
+    setAmount('');
+    setRecipient('');
+    setPin('');
+    setPreview(null);
+    setError('');
+    setSuccess('');
+    setHasPin(null);
+  };
+
+  const openWithdrawal = async () => {
+    setShowWithdraw(true);
+    setAmount('');
+    setRecipient('');
+    setPin('');
+    setPreview(null);
+    setError('');
+    setSuccess('');
+    setHasPin(null);
+    setCheckingPin(true);
+
+    try {
+      const result = await transactionsApi.getPinStatus();
+      setHasPin(result.hasPin);
+    } catch {
+      setError(
+        'Could not verify your transaction PIN status. Please try again.'
+      );
+    } finally {
+      setCheckingPin(false);
+    }
+  };
+
+  const estimateFee = async () => {
+    try {
+      setError('');
+      setSuccess('');
+      setPreview(null);
+
+      const trimmedAmount = amount.trim();
+
+      if (!/^\d+(\.\d{1,6})?$/.test(trimmedAmount)) {
+        throw new Error(
+          'Enter a valid USDC amount with no more than six decimal places.'
+        );
+      }
+
+      const grossAmount = parseUsdcAmount(trimmedAmount);
+
+      if (Number(trimmedAmount) > privateUsdc.value) {
+        throw new Error('Insufficient private USDC balance.');
+      }
+
+      setLoadingFee(true);
+
+      const feePreview = await getArcWithdrawalFeePreview(
+        grossAmount,
+        'USDC'
+      );
+
+      setPreview(feePreview);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not estimate withdrawal fee.'
+      );
+    } finally {
+      setLoadingFee(false);
+    }
+  };
+
+  const handleWithdraw = async () => {
+    if (!preview) return;
+
+    if (!/^0x[a-fA-F0-9]{40}$/.test(recipient.trim())) {
+      setError('Enter a valid recipient wallet address.');
+      return;
+    }
+
+    if (!/^\d{6}$/.test(pin)) {
+      setError('Enter your six-digit transaction PIN.');
+      return;
+    }
+
+    let authorizedWithdrawalId: string | null = null;
+
+    try {
+      setError('');
+      setSuccess('');
+      setWithdrawing(true);
+
+      const authorization = await transactionsApi.authorizeWithdrawal({
+        pin,
+        grossAmount: Number(formatUsdcAmount(preview.grossAmount)),
+        feeAmount: Number(formatUsdcAmount(preview.feeAmount)),
+        netAmount: Number(formatUsdcAmount(preview.netAmount)),
+        recipientAddress: recipient.trim(),
+        chainId: ARC_CHAIN_ID,
+        currency: 'USDC',
+      });
+
+      authorizedWithdrawalId = authorization.id;
+
+      const txHash = await withdrawArcPrivateUsdc(
+        recipient.trim(),
+        preview
+      );
+
+      await transactionsApi.submitWithdrawal(authorization.id, txHash);
+
+      setSuccess(
+        `USDC withdrawal submitted successfully. Transaction: ${txHash}`
+      );
+
+      setPin('');
+      setPreview(null);
+      setAmount('');
+      setRecipient('');
+      refetch();
+    } catch (err) {
+      const responseMessage = (
+        err as { response?: { data?: { message?: string; title?: string } } }
+      )?.response?.data?.message;
+
+      const titleMessage = (
+        err as { response?: { data?: { title?: string } } }
+      )?.response?.data?.title;
+
+      const message =
+        responseMessage ||
+        titleMessage ||
+        (err instanceof Error ? err.message : 'Withdrawal failed.');
+
+      setError(
+        authorizedWithdrawalId
+          ? `${message} If the wallet transaction was submitted, check your transaction history before retrying.`
+          : message
+      );
+
+      setPin('');
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
+  const showShieldHint =
+    publicUsdc.value > 0 &&
+    privateUsdc.value === 0 &&
+    !privateUsdc.loading;
 
   return (
     <section className="mb-6">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-medium">Balances</h2>
+
         <div className="flex items-center gap-3 text-xs">
           <button
             onClick={refetch}
-            className="text-text-muted hover:text-text cursor-pointer"
+            className="cursor-pointer text-text-muted hover:text-text"
           >
             Refresh
           </button>
+
           <button
-            onClick={() => setHidden((v) => !v)}
-            className="text-text-muted hover:text-text cursor-pointer"
+            onClick={() => setHidden((value) => !value)}
+            className="cursor-pointer text-text-muted hover:text-text"
           >
             {hidden ? 'Show' : 'Hide'}
           </button>
@@ -34,53 +225,265 @@ export function BalanceCards() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
-          <div className="mb-2 text-xs text-text-muted">Public wallet</div>
-          <div className="font-mono text-2xl tabular">
-            {pub.loading
-              ? '…'
-              : hidden
-                ? <Redaction width="8rem" />
-                : `${fmt(pub.value)} USDC`}
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-medium">USDC</h3>
+            <span className="text-xs text-text-muted">Arc Testnet</span>
           </div>
-          <p className="mt-3 text-xs text-text-muted">
-            Visible to anyone who knows your address.
-          </p>
-          {pub.error && (
-            <p className="mt-2 text-xs text-danger">{pub.error}</p>
-          )}
-        </Card>
 
-        <Card>
-          <div className="mb-2 text-xs text-text-muted">Private balance</div>
-          <div className="font-mono text-2xl tabular">
-            {priv.loading
-              ? '…'
-              : hidden
-                ? <Redaction width="8rem" />
-                : `${fmt(priv.value)} USDC`}
+          <div className="space-y-4">
+            <div>
+              <p className="mb-1 text-xs text-text-muted">Public wallet</p>
+              <div className="font-mono text-xl tabular">
+                {publicUsdc.loading
+                  ? '…'
+                  : hidden
+                    ? <Redaction width="8rem" />
+                    : `${fmt(publicUsdc.value)} USDC`}
+              </div>
+
+              {publicUsdc.error && (
+                <p className="mt-1 text-xs text-danger">
+                  {publicUsdc.error}
+                </p>
+              )}
+            </div>
+
+            <div className="border-t border-border pt-3">
+              <p className="mb-1 text-xs text-text-muted">
+                Private balance
+              </p>
+              <div className="font-mono text-xl tabular">
+                {privateUsdc.loading
+                  ? '…'
+                  : hidden
+                    ? <Redaction width="8rem" />
+                    : `${fmt(privateUsdc.value)} USDC`}
+              </div>
+
+              {privateUsdc.error ? (
+                <p className="mt-2 text-xs text-danger">
+                  {privateUsdc.error}
+                </p>
+              ) : showShieldHint ? (
+                <p className="mt-2 text-xs text-text-muted">
+                  Your public funds are not shielded yet.{' '}
+                  <a
+                    href="https://pay.hinkal.io"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-text underline"
+                  >
+                    Shield on Hinkal
+                  </a>.
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">
+                  Shielded by Hinkal — not visible on-chain.
+                </p>
+              )}
+            </div>
+
+            <Button
+              className="w-full"
+              disabled={
+                privateUsdc.loading ||
+                !!privateUsdc.error ||
+                privateUsdc.value <= 0
+              }
+              onClick={openWithdrawal}
+            >
+              Withdraw USDC
+            </Button>
           </div>
-          {priv.error ? (
-            <p className="mt-3 text-xs text-danger">{priv.error}</p>
-          ) : showShieldHint ? (
-            <p className="mt-3 text-xs text-text-muted">
-              Your public funds are not shielded yet.{' '}
-              <a
-                href="https://pay.hinkal.io"
-                target="_blank"
-                rel="noreferrer"
-                className="text-text underline"
-              >
-                Shield on Hinkal
-              </a>
-              .
-            </p>
-          ) : (
-            <p className="mt-3 text-xs text-text-muted">
-              Shielded by Hinkal — not visible on-chain.
-            </p>
-          )}
         </Card>
       </div>
+
+      {showWithdraw && (
+        <div className="mt-4">
+          <Card>
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-sm font-medium">
+                Withdraw private USDC
+              </h3>
+
+              <button
+                onClick={resetWithdrawal}
+                className="text-sm text-text-muted hover:text-text"
+                disabled={withdrawing}
+              >
+                Close
+              </button>
+            </div>
+
+            {checkingPin ? (
+              <p className="text-sm text-text-muted">
+                Checking transaction PIN...
+              </p>
+            ) : hasPin === false ? (
+              <div className="space-y-3">
+                <p className="text-sm text-danger">
+                  You need to configure a transaction PIN before withdrawing.
+                </p>
+
+                <Link to="/app/settings" className="w-full">
+                  Go to Settings
+                </Link>
+              </div>
+            ) : hasPin === null ? (
+              <p className="text-sm text-danger">
+                {error || 'Could not verify your transaction PIN status.'}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-xs text-text-muted">
+                    Recipient wallet address
+                  </label>
+
+                  <input
+                    value={recipient}
+                    onChange={(event) => {
+                      setRecipient(event.target.value);
+                      setPreview(null);
+                    }}
+                    placeholder="0x..."
+                    className="w-full rounded-sm border border-border bg-bg px-3 py-3 text-sm outline-none focus:border-accent"
+                    disabled={withdrawing}
+                  />
+
+                  {address && (
+                    <p className="mt-1 text-xs text-text-muted">
+                      Connected wallet: {address}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs text-text-muted">
+                    Amount to deduct from private balance (USDC)
+                  </label>
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.000001"
+                    value={amount}
+                    onChange={(event) => {
+                      setAmount(event.target.value);
+                      setPreview(null);
+                    }}
+                    placeholder="0.00"
+                    className="w-full rounded-sm border border-border bg-bg px-3 py-3 text-sm outline-none focus:border-accent"
+                    disabled={withdrawing}
+                  />
+
+                  <p className="mt-1 text-xs text-text-muted">
+                    Available: {fmt(privateUsdc.value)} USDC
+                  </p>
+                  <p className="mt-1 text-xs text-text-muted">
+                    Maximum precision: six decimal places.
+                  </p>
+                </div>
+
+                <Button
+                  className="w-full"
+                  variant="ghost"
+                  onClick={estimateFee}
+                  loading={loadingFee}
+                  disabled={!amount || withdrawing || loadingFee}
+                >
+                  Estimate fee
+                </Button>
+
+                {preview && (
+                  <div className="rounded-sm bg-bg p-4 text-sm">
+                    <div className="flex justify-between gap-3 py-1">
+                      <span className="text-text-muted">
+                        Amount deducted
+                      </span>
+                      <span>
+                        {formatUsdcAmount(preview.grossAmount)} USDC
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between gap-3 py-1">
+                      <span className="text-text-muted">
+                        Estimated fee
+                      </span>
+                      <span>
+                        {formatUsdcAmount(preview.feeAmount)} USDC
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex justify-between gap-3 border-t border-border pt-3 font-medium">
+                      <span>Recipient receives</span>
+                      <span>
+                        {formatUsdcAmount(preview.netAmount)} USDC
+                      </span>
+                    </div>
+
+                    <p className="mt-3 text-xs text-text-muted">
+                      The fee is deducted from the amount entered, not charged
+                      on top.
+                    </p>
+                  </div>
+                )}
+
+                {preview && (
+                  <div>
+                    <label className="mb-2 block text-xs text-text-muted">
+                      Transaction PIN
+                    </label>
+
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={6}
+                      value={pin}
+                      onChange={(event) =>
+                        setPin(event.target.value.replace(/\D/g, ''))
+                      }
+                      placeholder="Enter your six-digit PIN"
+                      className="w-full rounded-sm border border-border bg-bg px-3 py-3 text-sm outline-none focus:border-accent"
+                      disabled={withdrawing}
+                    />
+
+                    <p className="mt-1 text-xs text-text-muted">
+                      Your PIN is verified securely by SafeBill before the
+                      withdrawal is submitted.
+                    </p>
+                  </div>
+                )}
+
+                {error && (
+                  <p className="text-xs text-danger">{error}</p>
+                )}
+
+                {success && (
+                  <p className="break-all text-xs text-text-muted">
+                    {success}
+                  </p>
+                )}
+
+                <Button
+                  className="w-full"
+                  onClick={handleWithdraw}
+                  loading={withdrawing}
+                  disabled={
+                    !preview ||
+                    !recipient.trim() ||
+                    pin.length !== 6 ||
+                    withdrawing
+                  }
+                >
+                  Confirm USDC withdrawal
+                </Button>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
     </section>
   );
 }

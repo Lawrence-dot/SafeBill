@@ -1,9 +1,10 @@
+
 export interface AppSettings {
   defaultCurrency: 'USDC' | 'USDT';
   defaultIssuerName: string;
   hideBalancesByDefault: boolean;
-  logoUrl?: string;        // 收据 Logo 的 URL 或 base64
-  borderColor?: string;  
+  logoUrl?: string;
+  borderColor?: string;
 }
 
 const STORAGE_KEY = 'safebill_settings';
@@ -16,11 +17,27 @@ const DEFAULTS: AppSettings = {
 
 export function loadSettings(): AppSettings {
   if (typeof window === 'undefined') return DEFAULTS;
+
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+
     if (!raw) return DEFAULTS;
+
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    return { ...DEFAULTS, ...parsed };
+
+    return {
+      ...DEFAULTS,
+      ...parsed,
+      defaultCurrency: 'USDC',
+      defaultIssuerName:
+        typeof parsed.defaultIssuerName === 'string'
+          ? parsed.defaultIssuerName
+          : DEFAULTS.defaultIssuerName,
+      hideBalancesByDefault:
+        typeof parsed.hideBalancesByDefault === 'boolean'
+          ? parsed.hideBalancesByDefault
+          : DEFAULTS.hideBalancesByDefault,
+    };
   } catch {
     return DEFAULTS;
   }
@@ -30,6 +47,6 @@ export function saveSettings(settings: AppSettings): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch {
-    // ignore
+    // Ignore storage errors.
   }
 }

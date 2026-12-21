@@ -4,10 +4,12 @@ import { ConnectWallet } from '../wallet/ConnectWallet';
 
 const nav = [
   { to: '/app', label: 'Dashboard', end: true },
+  { to: '/app/payments', label: 'Transactions' },
   { to: '/app/assistant', label: 'Assistant' },
   { to: '/app/invoices', label: 'Invoices' },
   { to: '/app/receipts', label: 'Receipts' },
   { to: '/app/settings', label: 'Settings' },
+
 ];
 
 function Brand() {

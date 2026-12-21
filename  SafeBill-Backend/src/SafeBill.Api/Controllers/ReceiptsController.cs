@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -8,6 +9,7 @@ using SafeBill.Application.Features.Authentication.Interfaces;
 using SafeBill.Application.Features.Receipts.DTOs;
 using SafeBill.Application.Features.Receipts.Interfaces;
 using SafeBill.Infrastructure.Receipts.Services;
+using SafeBill.Infrastructure.Reports;
 
 namespace SafeBill.Api.Controllers;
 
@@ -17,7 +19,8 @@ namespace SafeBill.Api.Controllers;
 public class ReceiptsController(
     IReceiptService receiptService,
     ReceiptPdfService pdfService,
-    IEmailService emailService) : ControllerBase
+    IEmailService emailService,
+    HistoryPdfService historyPdfService) : ControllerBase
 {
     private Guid? TryGetUserId()
     {
@@ -26,7 +29,6 @@ public class ReceiptsController(
         return Guid.TryParse(claim, out var id) ? id : null;
     }
 
-    // ── List ─────────────────────────────────────────────────────────────
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<ReceiptResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -37,7 +39,23 @@ public class ReceiptsController(
         return Ok(await receiptService.ListAsync(userId.Value, ct));
     }
 
-    // ── Get one ──────────────────────────────────────────────────────────
+    [HttpGet("export")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ExportHistory(CancellationToken ct)
+    {
+        var userId = TryGetUserId();
+        if (userId is null) return Unauthorized();
+
+        var pdf = await historyPdfService.GenerateReceiptsPdfAsync(
+            userId.Value, ct);
+
+        return File(
+            pdf,
+            "application/pdf",
+            $"safebill-receipts-{DateTime.UtcNow:yyyyMMdd}.pdf");
+    }
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -51,7 +69,6 @@ public class ReceiptsController(
         return receipt is null ? NotFound() : Ok(receipt);
     }
 
-    // ── Get by invoice (payment receipt) ─────────────────────────────────
     [HttpGet("by-invoice/{invoiceId:guid}")]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -66,7 +83,6 @@ public class ReceiptsController(
         return receipt is null ? NotFound() : Ok(receipt);
     }
 
-    // ── Get settlement receipt by invoice ────────────────────────────────
     [HttpGet("settlement/by-invoice/{invoiceId:guid}")]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -83,7 +99,6 @@ public class ReceiptsController(
         return receipt is null ? NotFound() : Ok(receipt);
     }
 
-    // ── Public verify (no auth) ──────────────────────────────────────────
     [AllowAnonymous]
     [HttpGet("public/{receiptNumber}")]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
@@ -94,7 +109,6 @@ public class ReceiptsController(
         return receipt is null ? NotFound() : Ok(receipt);
     }
 
-    // ── Generate payment receipt (per payment) ───────────────────────────
     [HttpPost]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -117,7 +131,6 @@ public class ReceiptsController(
         }
     }
 
-    // ── Generate settlement receipt (full payment) ───────────────────────
     [HttpPost("settlement/{invoiceId:guid}")]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -142,7 +155,6 @@ public class ReceiptsController(
         }
     }
 
-    // ── Update ───────────────────────────────────────────────────────────
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(ReceiptResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -168,7 +180,6 @@ public class ReceiptsController(
         }
     }
 
-    // ── PDF download ─────────────────────────────────────────────────────
     [HttpGet("{id:guid}/pdf")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -188,7 +199,6 @@ public class ReceiptsController(
             $"receipt-{receipt.ReceiptNumber}.pdf");
     }
 
-    // Send the existing receipt PDF to an email address supplied by the user.
     [HttpPost("{id:guid}/email")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -229,7 +239,4 @@ public class ReceiptsController(
             receiptNumber = receipt.ReceiptNumber
         });
     }
-
-    // No Delete action — receipts are permanent.
-    // DELETE /api/v1/receipts/{id} returns 405 Method Not Allowed.
 }

@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -6,10 +7,11 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Spinner } from '../components/ui/Spinner';
 import { StatusBadge } from '../components/ui/Badge';
+import { downloadPdf } from '../api/downloadPdf';
 
 type Filter = 'all' | InvoiceStatus;
+type CurrencyFilter = 'all' | string;
 
-// Shared by the header and the rows so the columns line up from sm upwards
 const columns =
   'sm:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_6rem_6.5rem] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.8fr)_minmax(0,1.2fr)_6rem_6.5rem]';
 
@@ -20,7 +22,14 @@ export function InvoicesPage() {
   });
 
   const [filter, setFilter] = useState<Filter>('all');
+  const [currencyFilter, setCurrencyFilter] = useState<CurrencyFilter>('all');
   const [search, setSearch] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+
+  const currencies = useMemo(
+    () => Array.from(new Set(invoices.map((invoice) => invoice.currency))).sort(),
+    [invoices]
+  );
 
   const counts: Record<Filter, number> = useMemo(
     () => ({
@@ -35,8 +44,17 @@ export function InvoicesPage() {
 
   const filtered = useMemo(() => {
     let list = invoices;
-    if (filter !== 'all') list = list.filter((i) => i.status === filter);
+
+    if (filter !== 'all') {
+      list = list.filter((i) => i.status === filter);
+    }
+
+    if (currencyFilter !== 'all') {
+      list = list.filter((i) => i.currency === currencyFilter);
+    }
+
     const q = search.trim().toLowerCase();
+
     if (q) {
       list = list.filter(
         (i) =>
@@ -44,58 +62,136 @@ export function InvoicesPage() {
           i.id.toLowerCase().includes(q)
       );
     }
+
     return list;
-  }, [invoices, filter, search]);
+  }, [invoices, filter, currencyFilter, search]);
+
+  const handleExport = async () => {
+    try {
+      setIsExporting(true);
+
+      const pdf = await invoicesApi.exportHistory({
+        status: filter === 'all' ? undefined : filter,
+        q: search.trim() || undefined,
+      });
+
+      downloadPdf(
+        pdf,
+        `safebill-invoices-${new Date().toISOString().slice(0, 10)}.pdf`
+      );
+    } catch (error) {
+      console.error('Invoice export failed:', error);
+      alert('Could not export invoice history. Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (isLoading) return <Spinner />;
 
   const fmt = (n: number) =>
-    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    n.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
 
-  const filterOptions: Filter[] = ['all', 'pending', 'partiallypaid', 'paid', 'expired'];
+  const filterOptions: Filter[] = [
+    'all',
+    'pending',
+    'partiallypaid',
+    'paid',
+    'expired',
+  ];
 
   return (
     <div className="w-full max-w-6xl">
       <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-medium tracking-tight">Invoices</h1>
-          <p className="mt-2 text-sm text-text-muted">Every invoice you have created.</p>
+          <p className="mt-2 text-sm text-text-muted">
+            Every invoice you have created.
+          </p>
         </div>
-        <Link to="/app/invoices/new" className="self-start sm:self-auto">
-          <Button>New invoice</Button>
-        </Link>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="ghost"
+            onClick={handleExport}
+            disabled={isExporting}
+          >
+            {isExporting ? 'Exporting...' : 'Export PDF'}
+          </Button>
+
+          <Link to="/app/invoices/new" className="self-start sm:self-auto">
+            <Button>New invoice</Button>
+          </Link>
+        </div>
       </header>
 
       <Card>
-        <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div role="tablist" className="flex w-full min-w-0 overflow-x-auto rounded-sm bg-bg p-1 md:w-auto">
-            {filterOptions.map((f) => (
-              <button
-                key={f}
-                role="tab"
-                aria-selected={filter === f}
-                onClick={() => setFilter(f)}
-                className={`min-h-11 flex-1 whitespace-nowrap rounded-sm px-3 sm:px-4 py-2 text-sm transition-colors duration-150 cursor-pointer md:flex-none
-                  ${filter === f ? 'bg-surface-2 text-text' : 'text-text-muted hover:text-text'}`}
-              >
-                {f === 'partiallypaid'
-                  ? 'Partial'
-                  : f.charAt(0).toUpperCase() + f.slice(1)}
-                <span className="ml-1.5 text-xs text-text-muted tabular">{counts[f]}</span>
-              </button>
-            ))}
+        <div className="mb-6 flex flex-col gap-4">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div
+              role="tablist"
+              className="flex w-full min-w-0 overflow-x-auto rounded-sm bg-bg p-1 md:w-auto"
+            >
+              {filterOptions.map((f) => (
+                <button
+                  key={f}
+                  role="tab"
+                  aria-selected={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={`min-h-11 flex-1 whitespace-nowrap rounded-sm px-3 sm:px-4 py-2 text-sm transition-colors duration-150 cursor-pointer md:flex-none
+                    ${
+                      filter === f
+                        ? 'bg-surface-2 text-text'
+                        : 'text-text-muted hover:text-text'
+                    }`}
+                >
+                  {f === 'partiallypaid'
+                    ? 'Partial'
+                    : f.charAt(0).toUpperCase() + f.slice(1)}
+                  <span className="ml-1.5 text-xs text-text-muted tabular">
+                    {counts[f]}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by client or invoice id"
+              aria-label="Search invoices"
+              className="min-h-11 w-full rounded-sm border border-line bg-bg px-3 py-2 text-base sm:text-sm
+                         text-text placeholder:text-text-muted md:w-72
+                         focus:border-accent focus:outline-none"
+            />
           </div>
 
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by client or invoice id"
-            aria-label="Search invoices"
-            className="min-h-11 w-full rounded-sm border border-line bg-bg px-3 py-2 text-base sm:text-sm
-                       text-text placeholder:text-text-muted md:w-72
-                       focus:border-accent focus:outline-none"
-          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label
+              htmlFor="currency-filter"
+              className="text-sm text-text-muted"
+            >
+              Currency
+            </label>
+
+            <select
+              id="currency-filter"
+              value={currencyFilter}
+              onChange={(e) => setCurrencyFilter(e.target.value)}
+              className="min-h-10 w-full rounded-sm border border-line bg-bg px-3 py-2 text-sm text-text focus:border-accent focus:outline-none sm:w-40"
+            >
+              <option value="all">All currencies</option>
+              {currencies.map((currency) => (
+                <option key={currency} value={currency}>
+                  {currency}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -121,7 +217,10 @@ export function InvoicesPage() {
 
             <ul>
               {filtered.map((inv) => (
-                <li key={inv.id} className="border-t border-line first:border-t-0 sm:first:border-t">
+                <li
+                  key={inv.id}
+                  className="border-t border-line first:border-t-0 sm:first:border-t"
+                >
                   <Link
                     to={`/app/invoices/${inv.id}`}
                     className={`grid grid-cols-[minmax(0,1fr)_auto] ${columns} items-center gap-x-4 gap-y-1 py-3 text-sm hover:bg-text/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-text`}
@@ -131,8 +230,13 @@ export function InvoicesPage() {
                     </span>
                     <span className="col-start-1 row-start-2 font-mono tabular sm:col-start-2 sm:row-start-1">
                       {fmt(inv.amountPaid)}
-                      <span className="text-text-muted"> / {fmt(inv.amount)}</span>
-                      <span className="ml-1 text-text-muted">{inv.currency}</span>
+                      <span className="text-text-muted">
+                        {' '}
+                        / {fmt(inv.amount)}
+                      </span>
+                      <span className="ml-1 text-text-muted">
+                        {inv.currency}
+                      </span>
                     </span>
                     <span className="hidden truncate text-text-muted md:col-start-3 md:row-start-1 md:block">
                       {inv.memo ?? '—'}

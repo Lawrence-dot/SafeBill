@@ -23,12 +23,32 @@ public class PaymentWatcherService : BackgroundService
     private readonly IServiceProvider _services;
     private readonly ILogger<PaymentWatcherService> _logger;
     private readonly PaymentWatcherOptions _options;
+
     private readonly HttpClient _http = new()
     {
         Timeout = TimeSpan.FromSeconds(30)
     };
 
     private long _lastProcessedBlock;
+
+    private sealed record TokenDefinition(
+        string Currency,
+        string Address,
+        int Decimals);
+
+    private List<TokenDefinition> SupportedTokens =>
+        new()
+        {
+            new TokenDefinition(
+                "USDC",
+                _options.UsdcAddress,
+                _options.UsdcDecimals),
+
+            new TokenDefinition(
+                "USDT",
+                _options.UsdtAddress,
+                _options.UsdtDecimals)
+        };
 
     public PaymentWatcherService(
         IServiceProvider services,
@@ -40,7 +60,8 @@ public class PaymentWatcherService : BackgroundService
         _options = options.Value;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(
+        CancellationToken stoppingToken)
     {
         if (!_options.Enabled)
         {
@@ -48,20 +69,35 @@ public class PaymentWatcherService : BackgroundService
             return;
         }
 
+        var tokens = SupportedTokens;
+
         if (string.IsNullOrWhiteSpace(_options.RpcUrl) ||
             string.IsNullOrWhiteSpace(_options.FactoryAddress) ||
-            string.IsNullOrWhiteSpace(_options.UsdcAddress))
+            tokens.Any(t =>
+                string.IsNullOrWhiteSpace(t.Address) ||
+                t.Decimals is < 0 or > 28))
         {
             _logger.LogWarning(
-                "Hinkal payment watcher is missing RPC, factory or USDC configuration");
+                "Hinkal watcher has invalid RPC, factory or token configuration");
+            return;
+        }
+
+        if (tokens.Select(t => t.Address)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count() != tokens.Count)
+        {
+            _logger.LogWarning(
+                "Hinkal watcher token addresses must be unique");
             return;
         }
 
         _logger.LogInformation(
-            "Hinkal watcher starting: chain={Chain}, factory={Factory}, token={Token}, poll={Poll}s",
+            "Hinkal watcher starting: chain={Chain}, factory={Factory}, " +
+            "tokens={Tokens}, poll={Poll}s",
             _options.ChainId,
             _options.FactoryAddress,
-            _options.UsdcAddress,
+            string.Join(", ", tokens.Select(t =>
+                $"{t.Currency}:{t.Address} ({t.Decimals} decimals)")),
             _options.PollIntervalSeconds);
 
         await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
@@ -82,10 +118,10 @@ public class PaymentWatcherService : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not count open invoices at startup");
+            _logger.LogWarning(ex,
+                "Could not count open invoices at startup");
         }
 
-        // Process the configured historical settlement block at startup.
         if (_options.BackfillBlock is long backfillBlock)
         {
             try
@@ -98,11 +134,6 @@ public class PaymentWatcherService : BackgroundService
                     backfillBlock,
                     backfillBlock,
                     stoppingToken);
-
-                _logger.LogInformation(
-                    "Retrieved {Count} settlement event(s) from block {Block}",
-                    backfillLogs.Count,
-                    backfillBlock);
 
                 await ProcessSettlementLogsAsync(
                     backfillLogs,
@@ -139,13 +170,16 @@ public class PaymentWatcherService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Hinkal settlement polling failed");
+                _logger.LogError(
+                    ex,
+                    "Hinkal settlement polling failed");
             }
 
             try
             {
                 await Task.Delay(
-                    TimeSpan.FromSeconds(Math.Max(1, _options.PollIntervalSeconds)),
+                    TimeSpan.FromSeconds(
+                        Math.Max(1, _options.PollIntervalSeconds)),
                     stoppingToken);
             }
             catch (OperationCanceledException)
@@ -167,9 +201,6 @@ public class PaymentWatcherService : BackgroundService
 
         if (_lastProcessedBlock == 0)
         {
-            // Previous PaymentEvents were based on ERC-20 transfers.
-            // Do not use their block numbers as a Hinkal settlement cursor.
-            // Start with the configured lookback and rely on event deduplication.
             _lastProcessedBlock = Math.Max(
                 0,
                 currentBlock - _options.LookbackBlocks - 1);
@@ -204,7 +235,8 @@ public class PaymentWatcherService : BackgroundService
         _lastProcessedBlock = toBlock;
     }
 
-    private async Task<long> GetBlockNumberAsync(CancellationToken ct)
+    private async Task<long> GetBlockNumberAsync(
+        CancellationToken ct)
     {
         var payload = new
         {
@@ -245,14 +277,18 @@ public class PaymentWatcherService : BackgroundService
         return allLogs;
     }
 
-    private async Task<List<HinkalSettlementLog>> FetchLogChunkWithFallbackAsync(
-        long fromBlock,
-        long toBlock,
-        CancellationToken ct)
+    private async Task<List<HinkalSettlementLog>>
+        FetchLogChunkWithFallbackAsync(
+            long fromBlock,
+            long toBlock,
+            CancellationToken ct)
     {
         try
         {
-            return await FetchLogChunkAsync(fromBlock, toBlock, ct);
+            return await FetchLogChunkAsync(
+                fromBlock,
+                toBlock,
+                ct);
         }
         catch (InvalidOperationException ex)
             when (ex.Message.Contains(
@@ -289,11 +325,11 @@ public class PaymentWatcherService : BackgroundService
         long toBlock,
         CancellationToken ct)
     {
-        var tokenTopic =
-            "0x" + _options.UsdcAddress
-                .Replace("0x", "", StringComparison.OrdinalIgnoreCase)
-                .ToLowerInvariant()
-                .PadLeft(64, '0');
+        var tokens = SupportedTokens;
+
+        var tokenTopics = tokens
+            .Select(t => ToAddressTopic(t.Address))
+            .ToArray();
 
         var payload = new
         {
@@ -309,7 +345,7 @@ public class PaymentWatcherService : BackgroundService
                     {
                         SettlementTopic,
                         null!,
-                        tokenTopic
+                        tokenTopics
                     },
                     fromBlock = "0x" + fromBlock.ToString("x"),
                     toBlock = "0x" + toBlock.ToString("x")
@@ -317,7 +353,10 @@ public class PaymentWatcherService : BackgroundService
             }
         };
 
-        var result = await SendRpcAsync<JsonElement>(payload, ct);
+        var result = await SendRpcAsync<JsonElement>(
+            payload,
+            ct);
+
         var logs = new List<HinkalSettlementLog>();
 
         if (result.ValueKind != JsonValueKind.Array)
@@ -325,7 +364,9 @@ public class PaymentWatcherService : BackgroundService
 
         foreach (var item in result.EnumerateArray())
         {
-            var emitter = item.TryGetProperty("address", out var addressElement)
+            var emitter = item.TryGetProperty(
+                "address",
+                out var addressElement)
                 ? addressElement.GetString() ?? ""
                 : "";
 
@@ -342,13 +383,11 @@ public class PaymentWatcherService : BackgroundService
                 .Select(t => t.GetString() ?? "")
                 .ToArray();
 
-            if (topics.Length < 3)
-                continue;
-
-            if (!string.Equals(
-                topics[0],
-                SettlementTopic,
-                StringComparison.OrdinalIgnoreCase))
+            if (topics.Length < 3 ||
+                !string.Equals(
+                    topics[0],
+                    SettlementTopic,
+                    StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -356,15 +395,18 @@ public class PaymentWatcherService : BackgroundService
             var vaultAddress = ExtractTopicAddress(topics[1]);
             var tokenAddress = ExtractTopicAddress(topics[2]);
 
-            if (!string.Equals(
-                tokenAddress,
-                _options.UsdcAddress,
-                StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+            var token = tokens.FirstOrDefault(t =>
+                string.Equals(
+                    t.Address,
+                    tokenAddress,
+                    StringComparison.OrdinalIgnoreCase));
 
-            var data = item.TryGetProperty("data", out var dataElement)
+            if (token == null)
+                continue;
+
+            var data = item.TryGetProperty(
+                "data",
+                out var dataElement)
                 ? dataElement.GetString() ?? "0x"
                 : "0x";
 
@@ -377,10 +419,12 @@ public class PaymentWatcherService : BackgroundService
             }
 
             var depositAmount = ParseUint256Amount(
-                data.Substring(2, 64));
+                data.Substring(2, 64),
+                token.Decimals);
 
             var relayFee = ParseUint256Amount(
-                data.Substring(66, 64));
+                data.Substring(66, 64),
+                token.Decimals);
 
             var txHash = item.GetProperty("transactionHash")
                 .GetString() ?? "";
@@ -401,6 +445,7 @@ public class PaymentWatcherService : BackgroundService
                 LogIndex = logIndex,
                 VaultAddress = vaultAddress,
                 TokenAddress = tokenAddress,
+                Currency = token.Currency,
                 DepositAmount = depositAmount,
                 RelayFee = relayFee
             });
@@ -429,7 +474,8 @@ public class PaymentWatcherService : BackgroundService
                 content,
                 ct);
 
-            var responseJson = await response.Content.ReadAsStringAsync(ct);
+            var responseJson =
+                await response.Content.ReadAsStringAsync(ct);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -446,9 +492,12 @@ public class PaymentWatcherService : BackgroundService
                         retryAfter = retryDate - DateTimeOffset.UtcNow;
                     }
 
-                    var delay = retryAfter.HasValue && retryAfter.Value > TimeSpan.Zero
-                        ? retryAfter.Value
-                        : TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, attempt)));
+                    var delay =
+                        retryAfter.HasValue &&
+                        retryAfter.Value > TimeSpan.Zero
+                            ? retryAfter.Value
+                            : TimeSpan.FromSeconds(
+                                Math.Min(30, Math.Pow(2, attempt)));
 
                     delay = delay > TimeSpan.FromSeconds(60)
                         ? TimeSpan.FromSeconds(60)
@@ -473,7 +522,9 @@ public class PaymentWatcherService : BackgroundService
 
             using var doc = JsonDocument.Parse(responseJson);
 
-            if (doc.RootElement.TryGetProperty("error", out var error))
+            if (doc.RootElement.TryGetProperty(
+                "error",
+                out var error))
             {
                 throw new InvalidOperationException(
                     $"RPC error: {error}");
@@ -481,11 +532,14 @@ public class PaymentWatcherService : BackgroundService
 
             var result = doc.RootElement.GetProperty("result");
 
-            return JsonSerializer.Deserialize<T>(result.GetRawText())
-                ?? throw new InvalidOperationException("RPC returned null");
+            return JsonSerializer.Deserialize<T>(
+                result.GetRawText())
+                ?? throw new InvalidOperationException(
+                    "RPC returned null");
         }
 
-        throw new InvalidOperationException("Arc RPC retry attempts exhausted.");
+        throw new InvalidOperationException(
+            "Arc RPC retry attempts exhausted.");
     }
 
     private async Task ProcessSettlementLogsAsync(
@@ -496,7 +550,9 @@ public class PaymentWatcherService : BackgroundService
             return;
 
         using var scope = _services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
         var vaultAddresses = logs
             .Select(l => l.VaultAddress.ToLowerInvariant())
@@ -508,10 +564,6 @@ public class PaymentWatcherService : BackgroundService
             .ToListAsync(ct);
 
         var invoiceByLink = invoices
-            .Where(i => string.Equals(
-                i.Currency,
-                "USDC",
-                StringComparison.OrdinalIgnoreCase))
             .ToDictionary(
                 i => i.LinkId.ToLowerInvariant(),
                 i => i);
@@ -519,7 +571,7 @@ public class PaymentWatcherService : BackgroundService
         if (invoiceByLink.Count == 0)
         {
             _logger.LogDebug(
-                "No matching USDC invoices found for {Count} settlement event(s)",
+                "No matching invoices found for {Count} settlement event(s)",
                 logs.Count);
             return;
         }
@@ -558,7 +610,23 @@ public class PaymentWatcherService : BackgroundService
             if (!invoiceByLink.TryGetValue(vault, out var invoice))
                 continue;
 
-            var key = (log.TxHash.ToLowerInvariant(), log.LogIndex);
+            if (!string.Equals(
+                invoice.Currency,
+                log.Currency,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "Ignoring {Token} settlement for invoice {InvoiceId} denominated in {InvoiceCurrency}",
+                    log.Currency,
+                    invoice.Id,
+                    invoice.Currency);
+
+                continue;
+            }
+
+            var key = (
+                log.TxHash.ToLowerInvariant(),
+                log.LogIndex);
 
             if (existingKeys.Contains(key))
                 continue;
@@ -579,7 +647,6 @@ public class PaymentWatcherService : BackgroundService
 
             db.PaymentEvents.Add(paymentEvent);
 
-            // Count only the net amount credited to the Hinkal private balance.
             invoice.AmountPaid += log.DepositAmount;
 
             if (invoice.AmountPaid >= invoice.Amount)
@@ -601,7 +668,7 @@ public class PaymentWatcherService : BackgroundService
                 "total={Paid}/{Total}, status={Status}, tx={TxHash}, logIndex={LogIndex}",
                 invoice.Id,
                 log.DepositAmount,
-                invoice.Currency,
+                log.Currency,
                 log.RelayFee,
                 invoice.AmountPaid,
                 invoice.Amount,
@@ -614,10 +681,27 @@ public class PaymentWatcherService : BackgroundService
             await db.SaveChangesAsync(ct);
     }
 
+    private static string ToAddressTopic(string address)
+    {
+        var normalized = address
+            .Replace("0x", "", StringComparison.OrdinalIgnoreCase)
+            .ToLowerInvariant();
+
+        if (normalized.Length != 40 ||
+            !normalized.All(Uri.IsHexDigit))
+        {
+            throw new FormatException(
+                $"Invalid ERC-20 token address: {address}");
+        }
+
+        return "0x" + normalized.PadLeft(64, '0');
+    }
+
     private static string ExtractTopicAddress(string topic)
     {
         if (string.IsNullOrWhiteSpace(topic) || topic.Length < 42)
-            throw new FormatException("Invalid indexed address in event topic.");
+            throw new FormatException(
+                "Invalid indexed address in event topic.");
 
         return "0x" + topic[^40..].ToLowerInvariant();
     }
@@ -627,20 +711,28 @@ public class PaymentWatcherService : BackgroundService
         if (string.IsNullOrEmpty(hex))
             return 0;
 
-        if (hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        if (hex.StartsWith(
+            "0x",
+            StringComparison.OrdinalIgnoreCase))
+        {
             hex = hex[2..];
+        }
 
         return Convert.ToInt64(hex, 16);
     }
 
-    private static decimal ParseUint256Amount(string hex)
+    private static decimal ParseUint256Amount(
+        string hex,
+        int decimals)
     {
         var value = BigInteger.Parse(
             "0" + hex,
             NumberStyles.HexNumber,
             CultureInfo.InvariantCulture);
 
-        return (decimal)value / 1_000_000m;
+        var divisor = (decimal)BigInteger.Pow(10, decimals);
+
+        return (decimal)value / divisor;
     }
 
     public override void Dispose()
@@ -656,6 +748,7 @@ public class PaymentWatcherService : BackgroundService
         public long LogIndex { get; set; }
         public string VaultAddress { get; set; } = default!;
         public string TokenAddress { get; set; } = default!;
+        public string Currency { get; set; } = default!;
         public decimal DepositAmount { get; set; }
         public decimal RelayFee { get; set; }
     }

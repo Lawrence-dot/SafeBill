@@ -1,3 +1,4 @@
+
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -6,13 +7,17 @@ using SafeBill.Application.Features.AI.Interfaces;
 using SafeBill.Application.Features.Authentication.Interfaces;
 using SafeBill.Application.Features.Invoices.Interfaces;
 using SafeBill.Application.Features.Receipts.Interfaces;
+using SafeBill.Application.Features.Transactions.Interfaces;
 using SafeBill.Infrastructure.AI;
+using SafeBill.Infrastructure.Extensions;
 using SafeBill.Infrastructure.Identity;
 using SafeBill.Infrastructure.Identity.Services;
 using SafeBill.Infrastructure.Invoices.Services;
 using SafeBill.Infrastructure.Payments;
 using SafeBill.Infrastructure.Persistence.Context;
 using SafeBill.Infrastructure.Receipts.Services;
+using SafeBill.Infrastructure.Reports;
+using SafeBill.Infrastructure.Transactions.Services;
 
 namespace SafeBill.Infrastructure.Extensions;
 
@@ -75,6 +80,12 @@ public static class ServiceCollectionExtensions
         {
             client.Timeout = TimeSpan.FromSeconds(60);
         });
+
+        services.AddScoped<ITransactionPinService, TransactionPinService>();
+        services.AddScoped<ITransactionHistoryService, TransactionHistoryService>();
+        services.AddScoped<IWithdrawalService, WithdrawalService>();
+
+        services.AddScoped<HistoryPdfService>();
 
         return services;
     }

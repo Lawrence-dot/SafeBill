@@ -12,11 +12,10 @@ import { Button } from '../components/ui/Button';
 import { useHinkal } from '../hooks/useHinkal';
 import { getHinkal } from '../lib/hinkal';
 import { invoicesApi } from '../api/invoices';
-import { loadSettings } from '../lib/settings';
 
 const schema = z.object({
   clientRef: z.string().min(1, 'Client name is required').max(80),
-  currency: z.enum(['USDC', 'USDT']),
+  currency: z.enum(['USDC']),
   amount: z.coerce.number().positive('Amount must be greater than 0'),
   memo: z.string().min(1, 'Description is required').max(140),
 });
@@ -37,7 +36,7 @@ export function InvoiceCreatePage() {
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
-    defaultValues: { currency: loadSettings().defaultCurrency },
+    defaultValues: { currency: "USDC" },
   });
 
   const ready = isConnected && status === 'ready';
@@ -55,15 +54,11 @@ export function InvoiceCreatePage() {
     setSubmitError(null);
 
     try {
-      // Generate a fresh receive address.
       const record = await hinkal.createReceiveAddress(
         ReceiveVaultNetwork.Evm,
         true,
       );
 
-      console.log('Hinkal receive vault record:', record);
-
-      // Retrieve registered receive addresses from the Hinkal account.
       const account = await hinkal.getReceiveVaultAccount();
 
       const registeredRecord = account.entries.find(
@@ -79,18 +74,12 @@ export function InvoiceCreatePage() {
         );
       }
 
-      console.log('Verified Hinkal receive address:', registeredRecord);
-      console.log('Hinkal blocked funds:', account.blockedFunds);
-
-      const linkId = record.vaultAddress;
-
-      // Create the invoice only after verifying the receive address.
       const invoice = await invoicesApi.create({
         clientRef: values.clientRef,
         currency: values.currency,
         amount: values.amount,
         memo: values.memo,
-        linkId,
+        linkId: record.vaultAddress,
       });
 
       await queryClient.invalidateQueries({
@@ -99,8 +88,6 @@ export function InvoiceCreatePage() {
 
       navigate(`/app/invoices/${invoice.id}`);
     } catch (e) {
-      console.error('Invoice creation failed:', e);
-
       setSubmitError(
         e instanceof Error ? e.message : 'Could not create invoice.',
       );
@@ -109,7 +96,7 @@ export function InvoiceCreatePage() {
 
   return (
     <div className="max-w-xl">
-      <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
+      <header className="sticky top-14 z-10 mb-4 bg-bg pt-4 pb-6 lg:top-0 lg:pt-8">
         <h1 className="text-2xl font-medium tracking-tight">
           New invoice
         </h1>
@@ -152,7 +139,7 @@ export function InvoiceCreatePage() {
             id="amount"
             label="Amount"
             type="number"
-            step="0.01"
+            step="0.000001"
             inputMode="decimal"
             placeholder="500.00"
             {...register('amount')}
@@ -170,10 +157,9 @@ export function InvoiceCreatePage() {
             <select
               id="currency"
               {...register('currency')}
-              className="min-h-11 rounded-sm bg-surface border border-line px-3 py-2 text-text focus:border-accent focus:outline-none"
+              className="min-h-11 rounded-sm border border-line bg-surface px-3 py-2 text-text focus:border-accent focus:outline-none"
             >
               <option value="USDC">USDC</option>
-              <option value="USDT">USDT</option>
             </select>
           </div>
         </div>
@@ -181,13 +167,13 @@ export function InvoiceCreatePage() {
         {submitError && (
           <p
             role="alert"
-            className="rounded-sm bg-surface border border-danger px-3 py-2 text-sm text-danger"
+            className="rounded-sm border border-danger bg-surface px-3 py-2 text-sm text-danger"
           >
             {submitError}
           </p>
         )}
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 pt-2">
+        <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:gap-3">
           <Button
             type="submit"
             loading={isSubmitting}

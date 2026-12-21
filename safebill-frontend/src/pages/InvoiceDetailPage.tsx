@@ -19,9 +19,19 @@ import { EmailPromptModal } from '../components/ui/EmailPromptModal';
 import { ReceiptCard } from '../components/invoices/ReceiptCard';
 import { useProfile } from '../hooks/useProfile';
 import { GenerateReceiptForm } from '../components/invoices/GenerateReceiptForm';
-import { buildPaymentUri, explorerAddressUrl, explorerTxUrl } from '../api/paymenturi';
+import {
+  buildPaymentUri,
+  explorerAddressUrl,
+  explorerTxUrl,
+} from '../api/paymenturi';
 
 type View = 'private' | 'public';
+
+const formatAmount = (amount: number) =>
+  amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  });
 
 export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,7 +44,6 @@ export function InvoiceDetailPage() {
   const [copied, setCopied] = useState(false);
   const [generatingFor, setGeneratingFor] = useState<string | null>(null);
 
-  // Email state
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailSubmitting, setEmailSubmitting] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -71,11 +80,13 @@ export function InvoiceDetailPage() {
   const generateReceiptMutation = useMutation({
     mutationFn: (payload: { paymentEventId: string; notes: string | null }) => {
       const issuer = profile?.businessName?.trim();
+
       if (!issuer) {
         throw new Error(
           'Set your business name in Settings before generating receipts.',
         );
       }
+
       return receiptsApi.generate({
         paymentEventId: payload.paymentEventId,
         issuerName: issuer,
@@ -90,60 +101,90 @@ export function InvoiceDetailPage() {
   });
 
   if (isLoading) return <Spinner />;
+
   if (isError || !invoice) {
     return (
       <div className="max-w-2xl">
-        <h1 className="text-2xl font-medium tracking-tight">Invoice not found</h1>
+        <h1 className="text-2xl font-medium tracking-tight">
+          Invoice not found
+        </h1>
         <p className="mt-2 text-sm text-text-muted">
           This invoice may have been deleted or belongs to a different account.
         </p>
-        <Link to="/app/invoices" className="mt-4 inline-block text-sm text-text underline">
+        <Link
+          to="/app/invoices"
+          className="mt-4 inline-block text-sm text-text underline"
+        >
           Back to invoices
         </Link>
       </div>
     );
   }
 
+  const currentInvoice = invoice;
+
   const isPublic = view === 'public';
-  const payments = invoice.payments ?? [];
-  const remaining = Math.max(invoice.amount - invoice.amountPaid, 0);
-  const isFullyPaid = invoice.status === 'paid';
-  const paymentUri = buildPaymentUri(invoice.linkId, invoice.currency, remaining || invoice.amount);
+  const payments = currentInvoice.payments ?? [];
+  const remaining = Math.max(
+    currentInvoice.amount - currentInvoice.amountPaid,
+    0,
+  );
+  const isFullyPaid = currentInvoice.status === 'paid';
 
-  const fmt = (n: number) =>
-    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const isSupportedCurrency = currentInvoice.currency === 'USDC';
 
-  const progressPct = invoice.amount > 0
-    ? Math.min((invoice.amountPaid / invoice.amount) * 100, 100)
-    : 0;
+  const paymentUri = isSupportedCurrency
+    ? buildPaymentUri(
+        currentInvoice.linkId,
+        'USDC',
+        remaining || currentInvoice.amount,
+      )
+    : '';
+
+  const progressPct =
+    currentInvoice.amount > 0
+      ? Math.min(
+          (currentInvoice.amountPaid / currentInvoice.amount) * 100,
+          100,
+        )
+      : 0;
 
   async function copyAddress() {
-    if (!invoice) return;
     try {
-      await navigator.clipboard.writeText(invoice.linkId);
+      await navigator.clipboard.writeText(currentInvoice.linkId);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // clipboard unavailable — silently ignore
+      // Clipboard unavailable.
     }
   }
 
   async function handleEmailSubmit(toEmail: string) {
-    if (!invoice) return;
     setEmailSubmitting(true);
     setEmailError(null);
+
     try {
-      await invoicesApi.email(invoice.id, toEmail);
+      await invoicesApi.email(currentInvoice.id, toEmail);
       setEmailSuccess(`Invoice emailed to ${toEmail}`);
       setEmailModalOpen(false);
       setTimeout(() => setEmailSuccess(null), 5000);
     } catch (err) {
-      const status = (err as { response?: { status?: number } })?.response?.status;
-      if (status === 401) setEmailError('Your session expired. Sign in again.');
-      else if (status === 404) setEmailError('Invoice not found.');
-      else if (status === 400) setEmailError('That email address was rejected.');
-      else if (status === 502 || status === 503) setEmailError('Email service is temporarily down.');
-      else setEmailError(err instanceof Error ? err.message : 'Could not send email.');
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
+
+      if (status === 401) {
+        setEmailError('Your session expired. Sign in again.');
+      } else if (status === 404) {
+        setEmailError('Invoice not found.');
+      } else if (status === 400) {
+        setEmailError('That email address was rejected.');
+      } else if (status === 502 || status === 503) {
+        setEmailError('Email service is temporarily down.');
+      } else {
+        setEmailError(
+          err instanceof Error ? err.message : 'Could not send email.',
+        );
+      }
     } finally {
       setEmailSubmitting(false);
     }
@@ -151,24 +192,33 @@ export function InvoiceDetailPage() {
 
   return (
     <div className="max-w-5xl">
-      <div className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
+      <div className="sticky top-14 z-10 mb-4 bg-bg pb-6 pt-4 lg:top-0 lg:pt-8">
         <Link
           to="/app/invoices"
           className="mb-4 inline-block text-sm text-text-muted hover:text-text"
         >
           ← All invoices
         </Link>
+
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-medium tracking-tight">
-              Invoice <span className="font-mono text-text-muted">#{invoice.id.slice(0, 8)}</span>
+              Invoice{' '}
+              <span className="font-mono text-text-muted">
+                #{currentInvoice.id.slice(0, 8)}
+              </span>
             </h1>
-            {invoice.memo && <p className="mt-1 text-base">{invoice.memo}</p>}
+
+            {currentInvoice.memo && (
+              <p className="mt-1 text-base">{currentInvoice.memo}</p>
+            )}
+
             <p className="mt-1 text-sm text-text-muted">
-              Created {new Date(invoice.createdAt).toLocaleString()}
+              Created {new Date(currentInvoice.createdAt).toLocaleString()}
             </p>
           </div>
-          <StatusBadge status={invoice.status} />
+
+          <StatusBadge status={currentInvoice.status} />
         </header>
       </div>
 
@@ -180,17 +230,22 @@ export function InvoiceDetailPage() {
         <button
           onClick={() => setView('private')}
           aria-pressed={!isPublic}
-          className={`rounded-sm px-4 py-2 text-sm transition-colors duration-150 cursor-pointer ${
-            !isPublic ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
+          className={`cursor-pointer rounded-sm px-4 py-2 text-sm transition-colors duration-150 ${
+            !isPublic
+              ? 'bg-accent text-bg'
+              : 'text-text-muted hover:text-text'
           }`}
         >
           Your view
         </button>
+
         <button
           onClick={() => setView('public')}
           aria-pressed={isPublic}
-          className={`rounded-sm px-4 py-2 text-sm transition-colors duration-150 cursor-pointer ${
-            isPublic ? 'bg-accent text-bg' : 'text-text-muted hover:text-text'
+          className={`cursor-pointer rounded-sm px-4 py-2 text-sm transition-colors duration-150 ${
+            isPublic
+              ? 'bg-accent text-bg'
+              : 'text-text-muted hover:text-text'
           }`}
         >
           Public view
@@ -204,14 +259,13 @@ export function InvoiceDetailPage() {
       </p>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_360px]">
-        {/* Left column */}
         <div className="flex flex-col gap-6">
           <Card>
             <h2 className="mb-4 text-sm font-medium">Details</h2>
 
             {editing ? (
               <EditForm
-                invoice={invoice}
+                invoice={currentInvoice}
                 onSubmit={(payload) => updateMutation.mutate(payload)}
                 onCancel={() => setEditing(false)}
                 submitting={updateMutation.isPending}
@@ -230,22 +284,34 @@ export function InvoiceDetailPage() {
                     </Link>
                   )}
                 </Row>
-                <Row label="Client" hidden={isPublic}>{invoice.clientRef}</Row>
+
+                <Row label="Client" hidden={isPublic}>
+                  {currentInvoice.clientRef}
+                </Row>
+
                 <Row label="Amount" hidden={isPublic}>
                   <span className="font-mono tabular">
-                    {fmt(invoice.amount)} {invoice.currency}
+                    {formatAmount(currentInvoice.amount)}{' '}
+                    {currentInvoice.currency}
                   </span>
                 </Row>
+
                 <Row label="Description" hidden={isPublic}>
-                  {invoice.memo ?? <span className="text-text-muted">—</span>}
+                  {currentInvoice.memo ?? (
+                    <span className="text-text-muted">—</span>
+                  )}
                 </Row>
+
                 <Row label="Vault address" hidden={false}>
-                  <span className="font-mono text-xs break-all">{invoice.linkId}</span>
+                  <span className="break-all font-mono text-xs">
+                    {currentInvoice.linkId}
+                  </span>
                 </Row>
-                {invoice.paidAt && (
+
+                {currentInvoice.paidAt && (
                   <Row label="Fully paid" hidden={isPublic}>
                     <span className="font-mono tabular">
-                      {new Date(invoice.paidAt).toLocaleString()}
+                      {new Date(currentInvoice.paidAt).toLocaleString()}
                     </span>
                   </Row>
                 )}
@@ -254,24 +320,40 @@ export function InvoiceDetailPage() {
 
             {!editing && !isPublic && (
               <div className="mt-6 flex flex-wrap gap-2">
-                <Button variant="ghost" onClick={() => setEditing(true)}>Edit</Button>
+                <Button variant="ghost" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+
                 <Button
                   variant="ghost"
                   onClick={() =>
-                    downloadInvoicePdf(invoice.id, `invoice-${invoice.id.slice(0, 8)}.pdf`)
+                    downloadInvoicePdf(
+                      currentInvoice.id,
+                      `invoice-${currentInvoice.id.slice(0, 8)}.pdf`,
+                    )
                   }
                 >
                   Download PDF
                 </Button>
-                <Button variant="ghost" onClick={() => setEmailModalOpen(true)}>
+
+                <Button
+                  variant="ghost"
+                  onClick={() => setEmailModalOpen(true)}
+                >
                   Email invoice
                 </Button>
-                {(invoice.status === 'pending' || invoice.status === 'partiallypaid') && (
+
+                {(currentInvoice.status === 'pending' ||
+                  currentInvoice.status === 'partiallypaid') && (
                   <Button
                     variant="danger"
                     loading={deleteMutation.isPending}
                     onClick={() => {
-                      if (window.confirm('Delete this invoice? This cannot be undone.')) {
+                      if (
+                        window.confirm(
+                          'Delete this invoice? This cannot be undone.',
+                        )
+                      ) {
                         deleteMutation.mutate();
                       }
                     }}
@@ -289,27 +371,35 @@ export function InvoiceDetailPage() {
             )}
           </Card>
 
-          {/* Progress */}
           <Card>
             <h2 className="mb-2 text-sm font-medium">Payment progress</h2>
+
             <div className="mb-4 flex items-baseline justify-between">
               <span className="font-mono text-lg tabular">
-                {fmt(invoice.amountPaid)}{' '}
-                <span className="text-text-muted">/ {fmt(invoice.amount)} {invoice.currency}</span>
+                {formatAmount(currentInvoice.amountPaid)}{' '}
+                <span className="text-text-muted">
+                  / {formatAmount(currentInvoice.amount)}{' '}
+                  {currentInvoice.currency}
+                </span>
               </span>
+
               <span className="font-mono text-xs tabular text-text-muted">
                 {progressPct.toFixed(1)}%
               </span>
             </div>
+
             <div className="h-2 w-full overflow-hidden rounded-sm bg-bg">
               <div
-                className={`h-full rounded-sm ${isFullyPaid ? 'bg-success' : 'bg-accent'}`}
+                className={`h-full rounded-sm ${
+                  isFullyPaid ? 'bg-success' : 'bg-accent'
+                }`}
                 style={{ width: `${progressPct}%` }}
               />
             </div>
+
             {!isFullyPaid && remaining > 0 && (
               <p className="mt-3 text-xs text-text-muted">
-                {fmt(remaining)} {invoice.currency} remaining
+                {formatAmount(remaining)} {currentInvoice.currency} remaining
               </p>
             )}
           </Card>
@@ -317,24 +407,28 @@ export function InvoiceDetailPage() {
           {!isFullyPaid && (
             <Card>
               <h2 className="mb-2 text-sm font-medium">Vault address</h2>
+
               <p className="mb-4 text-xs text-text-muted">
-                This is the one-time receive address Hinkal created for this invoice.
-                The client can send the full amount or partial payments — each lands
-                in your private balance.
+                This is the one-time receive address Hinkal created for this
+                invoice. The client can send the full amount or partial
+                payments — each lands in your private balance.
               </p>
+
               <div className="flex items-center gap-3">
                 <code className="flex-1 break-all rounded-sm bg-bg px-3 py-2 font-mono text-xs text-text">
-                  {invoice.linkId}
+                  {currentInvoice.linkId}
                 </code>
+
                 <Button variant="ghost" onClick={copyAddress}>
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               </div>
+
               <a
-                href={explorerAddressUrl(invoice.linkId)}
+                href={explorerAddressUrl(currentInvoice.linkId)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-4 inline-block text-xs text-text-muted hover:text-text underline"
+                className="mt-4 inline-block text-xs text-text-muted underline hover:text-text"
               >
                 View on explorer ↗
               </a>
@@ -342,27 +436,41 @@ export function InvoiceDetailPage() {
           )}
         </div>
 
-        {/* Right column */}
         <div className="flex flex-col gap-6">
           {!isFullyPaid && (
             <Card>
               <h2 className="mb-4 text-sm font-medium">
-                {remaining < invoice.amount ? 'Pay remaining' : 'Client pays'}
+                {remaining < currentInvoice.amount
+                  ? 'Pay remaining'
+                  : 'Client pays'}
               </h2>
-              <div className="flex flex-col items-center">
-                <div className="rounded-md bg-bnb-softLight p-4">
-                  <QRCodeSVG value={paymentUri} size={220} />
+
+              {isSupportedCurrency ? (
+                <div className="flex flex-col items-center">
+                  <div className="rounded-md bg-bnb-softLight p-4">
+                    <QRCodeSVG value={paymentUri} size={220} />
+                  </div>
+
+                  <p className="mt-4 text-center text-xs text-text-muted">
+                    Scan with any wallet. Pre-filled for{' '}
+                    {formatAmount(remaining || currentInvoice.amount)} USDC
+                    to the vault address.
+                  </p>
                 </div>
-                <p className="mt-4 text-center text-xs text-text-muted">
-                  Scan with any wallet. Pre-filled for {fmt(remaining || invoice.amount)}{' '}
-                  {invoice.currency} to the vault address.
+              ) : (
+                <p className="text-sm text-danger">
+                  Payment QR codes are unavailable for this currency on Arc
+                  Testnet. This invoice is retained for historical reference.
                 </p>
-              </div>
+              )}
             </Card>
           )}
 
           {isFullyPaid && (
-            <SettlementReceiptBlock invoiceId={invoice.id} invoice={invoice} />
+            <SettlementReceiptBlock
+              invoiceId={currentInvoice.id}
+              invoice={currentInvoice}
+            />
           )}
 
           {payments.length > 0 && (
@@ -370,11 +478,12 @@ export function InvoiceDetailPage() {
               <h2 className="text-sm font-medium">
                 Payments ({payments.length})
               </h2>
-              {payments.map((p) => (
+
+              {payments.map((payment) => (
                 <PaymentRow
-                  key={p.id}
-                  payment={p}
-                  invoice={invoice}
+                  key={payment.id}
+                  payment={payment}
+                  invoice={currentInvoice}
                   generatingFor={generatingFor}
                   setGeneratingFor={setGeneratingFor}
                   generateMutation={generateReceiptMutation}
@@ -387,10 +496,10 @@ export function InvoiceDetailPage() {
             <Card>
               <p className="text-xs text-text-muted">
                 This invoice is <strong className="text-text">pending</strong>.
-                Status updates automatically when a payment to the vault address
-                is detected on chain. Partial payments are supported — the invoice
-                becomes <strong className="text-text">paid</strong> once the total
-                matches the amount.
+                Status updates automatically when a payment to the vault
+                address is detected on chain. Partial payments are supported —
+                the invoice becomes <strong className="text-text">paid</strong>{' '}
+                once the total matches the amount.
               </p>
             </Card>
           )}
@@ -413,7 +522,6 @@ export function InvoiceDetailPage() {
   );
 }
 
-// ── Settlement receipt block ─────────────────────────────────────────────
 function SettlementReceiptBlock({
   invoiceId,
   invoice,
@@ -432,7 +540,9 @@ function SettlementReceiptBlock({
       try {
         return await receiptsApi.getSettlementByInvoice(invoiceId);
       } catch (e: unknown) {
-        const status = (e as { response?: { status?: number } })?.response?.status;
+        const status = (e as { response?: { status?: number } })?.response
+          ?.status;
+
         if (status === 404) return null;
         throw e;
       }
@@ -443,11 +553,13 @@ function SettlementReceiptBlock({
   const generateMutation = useMutation({
     mutationFn: (payload: { notes: string | null }) => {
       const issuer = profile?.businessName?.trim();
+
       if (!issuer) {
         throw new Error(
           'Set your business name in Settings before generating receipts.',
         );
       }
+
       return receiptsApi.generateSettlement(invoiceId, {
         issuerName: issuer,
         notes: payload.notes,
@@ -467,10 +579,11 @@ function SettlementReceiptBlock({
       <div className="flex flex-col gap-4">
         <h2 className="text-sm font-medium">Full payment receipt</h2>
         <ReceiptCard receipt={settlement} />
+
         <div className="no-print flex flex-wrap gap-2">
           <Link
             to={`/app/receipts/${settlement.id}`}
-            className="text-xs text-text-muted hover:text-text self-center"
+            className="self-center text-xs text-text-muted hover:text-text"
           >
             View receipt →
           </Link>
@@ -482,16 +595,22 @@ function SettlementReceiptBlock({
   if (generating) {
     return (
       <Card>
-        <h2 className="mb-4 text-sm font-medium">Generate full payment receipt</h2>
+        <h2 className="mb-4 text-sm font-medium">
+          Generate full payment receipt
+        </h2>
+
         <p className="mb-6 text-xs text-text-muted">
           This receipt covers the full invoice ({invoice.currency}{' '}
-          {invoice.amount.toFixed(2)}) and lists every payment made toward it.
+          {formatAmount(invoice.amount)}) and lists every payment made toward
+          it.
         </p>
+
         <GenerateReceiptForm
           onSubmit={(payload) => generateMutation.mutate(payload)}
           onCancel={() => setGenerating(false)}
           submitting={generateMutation.isPending}
         />
+
         {generateMutation.isError && (
           <p role="alert" className="mt-4 text-sm text-danger">
             {generateMutation.error instanceof Error
@@ -527,6 +646,7 @@ function SettlementReceiptBlock({
         This invoice is fully paid. Generate a settlement receipt covering all{' '}
         {(invoice.payments ?? []).length} payment(s).
       </p>
+
       <Button onClick={() => setGenerating(true)}>
         Generate settlement receipt
       </Button>
@@ -534,7 +654,6 @@ function SettlementReceiptBlock({
   );
 }
 
-// ── Payment row ──────────────────────────────────────────────────────────
 function PaymentRow({
   payment,
   invoice,
@@ -559,10 +678,6 @@ function PaymentRow({
 
   const { data: profile } = useProfile();
   const hasBusinessName = !!profile?.businessName?.trim();
-
-  const fmt = (n: number) =>
-    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
   const isGenerating = generatingFor === payment.id;
 
   if (payment.receiptId && isLoading) {
@@ -577,10 +692,11 @@ function PaymentRow({
     return (
       <div className="flex flex-col gap-3">
         <ReceiptCard receipt={receipt} />
+
         <div className="no-print flex flex-wrap gap-2">
           <Link
             to={`/app/receipts/${receipt.id}`}
-            className="text-xs text-text-muted hover:text-text self-center"
+            className="self-center text-xs text-text-muted hover:text-text"
           >
             View receipt →
           </Link>
@@ -593,8 +709,9 @@ function PaymentRow({
     return (
       <Card>
         <h3 className="mb-4 text-sm font-medium">
-          Receipt for {fmt(payment.amount)} {invoice.currency}
+          Receipt for {formatAmount(payment.amount)} {invoice.currency}
         </h3>
+
         <GenerateReceiptForm
           onSubmit={(payload) =>
             generateMutation.mutate({
@@ -605,6 +722,7 @@ function PaymentRow({
           onCancel={() => setGeneratingFor(null)}
           submitting={generateMutation.isPending}
         />
+
         {generateMutation.isError && (
           <p role="alert" className="mt-4 text-sm text-danger">
             {generateMutation.error instanceof Error
@@ -620,12 +738,14 @@ function PaymentRow({
     <Card>
       <div className="mb-3 flex items-baseline justify-between">
         <span className="font-mono tabular text-lg">
-          {fmt(payment.amount)} {invoice.currency}
+          {formatAmount(payment.amount)} {invoice.currency}
         </span>
+
         <span className="text-xs text-text-muted">
           {new Date(payment.detectedAt).toLocaleString()}
         </span>
       </div>
+
       <a
         href={explorerTxUrl(payment.txHash)}
         target="_blank"
@@ -644,6 +764,7 @@ function PaymentRow({
           <p className="mb-2 text-xs text-text-muted">
             Set your business name in Settings before generating receipts.
           </p>
+
           <Link
             to="/app/settings"
             className="text-xs text-text underline hover:text-accent"
@@ -656,7 +777,6 @@ function PaymentRow({
   );
 }
 
-// ── Row helper ───────────────────────────────────────────────────────────
 function Row({
   label,
   hidden,
@@ -676,7 +796,6 @@ function Row({
   );
 }
 
-// ── Edit form ────────────────────────────────────────────────────────────
 function EditForm({
   invoice,
   onSubmit,
@@ -696,10 +815,12 @@ function EditForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+
         if (!memo.trim()) {
           setDescError('Description is required');
           return;
         }
+
         setDescError(null);
         onSubmit({ clientRef, memo });
       }}
@@ -711,6 +832,7 @@ function EditForm({
         value={clientRef}
         onChange={(e) => setClientRef(e.target.value)}
       />
+
       <Input
         id="edit-memo"
         label="Description"
@@ -719,9 +841,15 @@ function EditForm({
         onChange={(e) => setMemo(e.target.value)}
         error={descError ?? undefined}
       />
+
       <div className="flex gap-2">
-        <Button type="submit" loading={submitting}>Save</Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" loading={submitting}>
+          Save
+        </Button>
+
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
       </div>
     </form>
   );

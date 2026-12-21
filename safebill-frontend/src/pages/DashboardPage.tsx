@@ -1,3 +1,4 @@
+
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { invoicesApi } from '../api/invoices';
@@ -11,100 +12,197 @@ import {
   StatusChart,
   MonthlyChart,
   TopClientsChart,
+  InvoiceVolumeChart,
+  CollectedOutstandingChart,
 } from '../components/dashboard/Charts';
 import { useProfile } from '../hooks/useProfile';
 import { QuickCreateInvoice } from '../components/invoices/QuickCreateinvoice';
-import PrivateBalanceTest from '../components/PrivateBalanceTest';
 
-export function DashboardPage() {
+const fmt = (n: number) =>
+  n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+export default function DashboardPage() {
   const { data: invoices = [], isLoading } = useQuery({
     queryKey: ['invoices', { includePayments: true }],
     queryFn: () => invoicesApi.list({ includePayments: true }),
   });
+
   const { data: profile } = useProfile();
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
 
-  const recent = invoices.slice(0, 5);
-
-  const fmt = (n: number) =>
-    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const recentInvoices = [...invoices]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() -
+        new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 5);
 
   return (
-    <div className="max-w-6xl">
-      <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4">
-        <h1 className="text-2xl font-medium tracking-tight">Dashboard</h1>
-            {profile?.businessName && (
-          <p className="mt-1 text-sm font-medium">{profile.businessName}</p>
-        )}
-        <p className="mt-2 text-sm text-text-muted">
-          Balances, activity, and a fresh invoice one click away.
-        </p>
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      {/* Page header */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-text-muted">
+            Welcome back
+            {profile?.businessName ? `, ${profile.businessName}` : ''}.
+            Here's your business overview.
+          </p>
+        </div>
+
+        <QuickCreateInvoice />
       </header>
 
-      <PrivateBalanceTest />
-
+      {/* Wallet balances */}
       <BalanceCards />
 
+      {/* AI Assistant */}
+      <Link
+        to="/app/assistant"
+        className="group flex items-center justify-between gap-4 rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/50 sm:p-5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-accent/10 text-accent">
+            <span className="text-xl">✦</span>
+          </div>
+
+          <div className="min-w-0">
+            <h2 className="text-sm font-medium">
+              Your AI Assistant
+            </h2>
+            <p className="mt-1 text-xs text-text-muted">
+              Get financial insights, ask questions, or create invoices using natural language.
+            </p>
+          </div>
+        </div>
+
+        <span className="shrink-0 text-sm font-medium text-accent transition-transform group-hover:translate-x-1">
+          <span className="hidden sm:inline">Open Assistant →</span>
+          <span className="sm:hidden">Open →</span>
+        </span>
+      </Link>
+
+      {/* Business statistics */}
       <StatsCards invoices={invoices} />
 
-      <div className="mb-6">
-        <QuickCreateInvoice />
-      </div>
+      {/* Revenue analytics */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          Revenue analytics
+        </h2>
 
-      <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Last7DaysChart invoices={invoices} />
-        <MonthlyChart invoices={invoices} />
-      </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Last7DaysChart invoices={invoices} />
+          <MonthlyChart invoices={invoices} />
+        </div>
+      </section>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <StatusChart invoices={invoices} />
-        <TopClientsChart invoices={invoices} />
-      </div>
+      {/* Invoice analytics */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          Invoice analytics
+        </h2>
 
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <StatusChart invoices={invoices} />
+          <InvoiceVolumeChart invoices={invoices} />
+        </div>
+      </section>
+
+      {/* Collection analytics */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          Collections and clients
+        </h2>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CollectedOutstandingChart invoices={invoices} />
+          <TopClientsChart invoices={invoices} />
+        </div>
+      </section>
+
+      {/* Recent invoices */}
       <Card>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-medium">Recent invoices</h2>
-          <Link to="/app/invoices" className="text-xs text-text-muted hover:text-text">
-            View all
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-medium">Recent invoices</h2>
+            <p className="mt-1 text-xs text-text-muted">
+              Your latest invoice activity.
+            </p>
+          </div>
+
+          <Link
+            to="/invoices"
+            className="text-xs font-medium text-accent hover:underline"
+          >
+            View all →
           </Link>
         </div>
 
-        {recent.length === 0 ? (
-          <p className="text-sm text-text-muted">
-            No invoices yet. Use the quick create above to make your first one.
+        {recentInvoices.length === 0 ? (
+          <p className="py-8 text-center text-sm text-text-muted">
+            No invoices yet. Create your first invoice to get started.
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[400px] text-sm">
+            <table className="w-full min-w-[600px] text-left text-sm">
               <thead>
-                <tr className="text-left text-xs text-text-muted">
-                  <th className="pb-3 pr-4 font-normal">Client</th>
-                  <th className="pb-3 pr-4 font-normal">Amount</th>
-                  <th className="pb-3 pr-4 font-normal hidden sm:table-cell">Paid</th>
-                  <th className="pb-3 font-normal">Status</th>
+                <tr className="border-b border-border text-xs text-text-muted">
+                  <th className="pb-3 pr-4 font-medium">Client</th>
+                  <th className="pb-3 pr-4 font-medium">Amount</th>
+                  <th className="pb-3 pr-4 font-medium">Paid</th>
+                  <th className="pb-3 pr-4 font-medium">Status</th>
+                  <th className="pb-3 pr-4 font-medium">Date</th>
+                  <th className="pb-3 font-medium" />
                 </tr>
               </thead>
+
               <tbody>
-                {recent.map((inv) => (
-                  <tr key={inv.id} className="border-t border-line">
-                    <td className="py-3 pr-4 font-medium">
-                      <Link to={`/app/invoices/${inv.id}`} className="hover:text-accent">
-                        {inv.clientRef}
+                {recentInvoices.map((invoice) => (
+                  <tr
+                    key={invoice.id}
+                    className="border-b border-border last:border-0"
+                  >
+                    <td className="py-4 pr-4 font-medium">
+                      {invoice.clientRef}
+                    </td>
+
+                    <td className="py-4 pr-4 font-mono tabular">
+                      {fmt(invoice.amount)}
+                    </td>
+
+                    <td className="py-4 pr-4 font-mono tabular">
+                      {fmt(invoice.amountPaid)}
+                    </td>
+
+                    <td className="py-4 pr-4">
+                      <StatusBadge status={invoice.status} />
+                    </td>
+
+                    <td className="py-4 pr-4 whitespace-nowrap text-text-muted">
+                      {new Date(invoice.createdAt).toLocaleDateString()}
+                    </td>
+
+                    <td className="py-4 text-right">
+                      <Link
+                        to={`/invoices/${invoice.id}`}
+                        className="text-xs font-medium text-accent hover:underline"
+                      >
+                        View
                       </Link>
-                    </td>
-                    <td className="py-3 pr-4 font-mono tabular whitespace-nowrap">
-                      {fmt(inv.amountPaid)}
-                      <span className="text-text-muted"> / {fmt(inv.amount)}</span>
-                      <span className="ml-1 text-text-muted">{inv.currency}</span>
-                    </td>
-                    <td className="py-3 pr-4 font-mono tabular text-text-muted hidden sm:table-cell whitespace-nowrap">
-                      {inv.paidAt
-                        ? new Date(inv.paidAt).toLocaleDateString()
-                        : '—'}
-                    </td>
-                    <td className="py-3">
-                      <StatusBadge status={inv.status} />
                     </td>
                   </tr>
                 ))}

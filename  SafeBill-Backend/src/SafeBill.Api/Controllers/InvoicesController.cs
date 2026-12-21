@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -8,6 +9,7 @@ using SafeBill.Application.Features.Authentication.Interfaces;
 using SafeBill.Application.Features.Invoices.DTOs;
 using SafeBill.Application.Features.Invoices.Interfaces;
 using SafeBill.Infrastructure.Invoices.Services;
+using SafeBill.Infrastructure.Reports;
 
 namespace SafeBill.Api.Controllers;
 
@@ -17,7 +19,8 @@ namespace SafeBill.Api.Controllers;
 public class InvoicesController(
     IInvoiceService invoiceService,
     InvoicePdfService invoicePdfService,
-    IEmailService emailService) : ControllerBase
+    IEmailService emailService,
+    HistoryPdfService historyPdfService) : ControllerBase
 {
     private Guid? TryGetUserId()
     {
@@ -51,6 +54,30 @@ public class InvoicesController(
             cancellationToken);
 
         return Ok(rows);
+    }
+
+    [HttpGet("export")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ExportHistory(
+        [FromQuery] string? status,
+        [FromQuery] string? q,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = TryGetUserId();
+        if (userId is null)
+            return Unauthorized();
+
+        var pdf = await historyPdfService.GenerateInvoicesPdfAsync(
+            userId.Value,
+            status,
+            q,
+            cancellationToken);
+
+        return File(
+            pdf,
+            "application/pdf",
+            $"safebill-invoices-{DateTime.UtcNow:yyyyMMdd}.pdf");
     }
 
     [HttpGet("payments")]
@@ -159,7 +186,6 @@ public class InvoicesController(
         }
     }
 
-    // Download a PDF for an invoice owned by the authenticated user.
     [HttpGet("{id:guid}/pdf")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -181,8 +207,6 @@ public class InvoicesController(
         return File(document.Content, "application/pdf", document.FileName);
     }
 
-    // The recipient is supplied explicitly; the current invoice schema does not
-    // persist a customer's email address.
     [HttpPost("{id:guid}/email")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

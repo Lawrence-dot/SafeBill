@@ -1,9 +1,10 @@
-
 import { prepareWagmiHinkal } from '@hinkal/common/providers/prepareWagmiHinkal';
 import { getAccount } from 'wagmi/actions';
 import { isAddress } from 'viem';
 import type { Connector, Config } from 'wagmi';
 import { ACTIVE_NETWORK_NAME } from './wagmi';
+import { ExternalActionId } from '@hinkal/common';
+import type { FeeStructure } from '@hinkal/common';
 
 const hinkalConfig = {
   defaultNetwork: ACTIVE_NETWORK_NAME,
@@ -11,14 +12,44 @@ const hinkalConfig = {
   disableCaching: false,
 };
 
-export type HinkalSession = Awaited<ReturnType<typeof prepareWagmiHinkal>>;
+export const ARC_CHAIN_ID = 5042002;
+
+export const ARC_USDC_ADDRESS =
+  '0x3600000000000000000000000000000000000000' as const;
+
+// Retained for compatibility with existing frontend imports.
+// USDT is not enabled on Arc Testnet.
+export const ARC_USDT_ADDRESS =
+  '0x175cdb1d338945f0d851a741ccf787d343e57952' as const;
+
+export type SupportedCurrency = 'USDC' | 'USDT';
+
+const TOKEN_CONFIG = {
+  USDC: {
+    address: ARC_USDC_ADDRESS,
+    decimals: 6,
+  },
+} as const;
+
+function getTokenConfig(currency: SupportedCurrency) {
+  if (currency !== 'USDC') {
+    throw new Error(
+      `${currency} is not currently supported on Arc Testnet. Only USDC is available.`,
+    );
+  }
+
+  return TOKEN_CONFIG.USDC;
+}
+
+export type HinkalSession = Awaited<
+  ReturnType<typeof prepareWagmiHinkal>
+>;
 
 let cached: HinkalSession | null = null;
 let pending: Promise<HinkalSession> | null = null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Wait until the connector AND wagmi's state both expose a valid account
 async function waitForAccount(connector: Connector, config: Config) {
   for (let i = 0; i < 15; i++) {
     try {
@@ -35,13 +66,15 @@ async function waitForAccount(connector: Connector, config: Config) {
         return;
       }
     } catch {
-      // Provider not ready yet, retry
+      // Provider not ready yet
     }
 
     await sleep(400);
   }
 
-  throw new Error('Wallet connected but returned no account. Reconnect and try again.');
+  throw new Error(
+    'Wallet connected but returned no account. Reconnect and try again.',
+  );
 }
 
 export async function initHinkal(
@@ -81,37 +114,275 @@ export const clearHinkal = () => {
   pending = null;
 };
 
-export async function getArcPrivateUsdcBalance() {
+export async function getArcPrivateBalance(currency: SupportedCurrency) {
+  const token = getTokenConfig(currency);
   const hinkal = getHinkal();
 
   if (!hinkal) {
     throw new Error('Hinkal is not initialized.');
   }
 
-  const chainId = 5042002;
-  const usdcAddress = '0x3600000000000000000000000000000000000000';
-
   const balances = await hinkal.getTotalBalances(
-    [chainId],
+    [ARC_CHAIN_ID],
     true,
     true,
   );
 
-  const chainBalances = balances.get(chainId) ?? [];
+  const chainBalances = balances.get(ARC_CHAIN_ID) ?? [];
 
-  const usdc = chainBalances.find(
-    (token) =>
-      token.erc20Address.toLowerCase() === usdcAddress.toLowerCase(),
+  const tokenBalance = chainBalances.find(
+    (item) =>
+      item.erc20Address.toLowerCase() === token.address.toLowerCase(),
   );
+
+  const balanceRaw = tokenBalance?.balance ?? 0n;
 
   return {
-    chainId,
-    tokenAddress: usdcAddress,
-    balanceRaw: usdc?.balance ?? 0n,
-    balance: Number(usdc?.balance ?? 0n) / 1_000_000,
+    chainId: ARC_CHAIN_ID,
+    currency,
+    tokenAddress: token.address,
+    decimals: token.decimals,
+    balanceRaw,
+    balance: Number(balanceRaw) / 10 ** token.decimals,
   };
 }
 
+export function getArcPrivateUsdcBalance() {
+  return getArcPrivateBalance('USDC');
+}
+
+export function getArcPrivateUsdtBalance() {
+  return getArcPrivateBalance('USDT');
+}
+
+const FEE_DENOMINATOR = 10_000n;
+
+export interface WithdrawalFeePreview {
+  currency: SupportedCurrency;
+  tokenAddress: string;
+  grossAmount: bigint;
+  netAmount: bigint;
+  feeAmount: bigint;
+  feeStructure: FeeStructure;
+}
+
+function ceilDiv(a: bigint, b: bigint): bigint {
+  return a === 0n ? 0n : (a + b - 1n) / b;
+}
+
+function calculateVariableGrossUp(amount: bigint, rate: bigint): bigint {
+  if (amount <= 0n || rate <= 0n) return 0n;
+
+  if (rate >= FEE_DENOMINATOR) {
+    throw new Error('Invalid Hinkal variable fee rate.');
+  }
+
+  return ceilDiv(
+    amount * rate,
+    FEE_DENOMINATOR - rate,
+  );
+}
+
+export function parseTokenAmount(
+  value: string,
+  currency: SupportedCurrency,
+): bigint {
+  const decimals = getTokenConfig(currency).decimals;
+  const pattern = new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`);
+
+  if (!pattern.test(value)) {
+    throw new Error(
+      `Enter a valid ${currency} amount (up to ${decimals} decimal places).`,
+    );
+  }
+
+  const [whole, fraction = ''] = value.split('.');
+
+  return (
+    BigInt(whole) * 10n ** BigInt(decimals) +
+    BigInt(fraction.padEnd(decimals, '0'))
+  );
+}
+
+export function formatTokenAmount(
+  value: bigint,
+  currency: SupportedCurrency,
+): string {
+  const decimals = getTokenConfig(currency).decimals;
+  const divisor = 10n ** BigInt(decimals);
+
+  const whole = value / divisor;
+  const fraction = (value % divisor)
+    .toString()
+    .padStart(decimals, '0');
+
+  return `${whole}.${fraction}`;
+}
+
+export function parseUsdcAmount(value: string): bigint {
+  return parseTokenAmount(value, 'USDC');
+}
+
+export function formatUsdcAmount(value: bigint): string {
+  return formatTokenAmount(value, 'USDC');
+}
+
+export async function getArcWithdrawalFeePreview(
+  grossAmount: bigint,
+  currency: SupportedCurrency = 'USDC',
+): Promise<WithdrawalFeePreview> {
+  const token = getTokenConfig(currency);
+  const hinkal = getHinkal();
+
+  if (!hinkal) throw new Error('Hinkal is not initialized.');
+
+  if (grossAmount <= 0n) {
+    throw new Error('Enter an amount greater than zero.');
+  }
+
+  const tokenAddress = token.address;
+
+  const feeStructure = await hinkal.getFeeStructure(
+    ARC_CHAIN_ID,
+    tokenAddress,
+    [tokenAddress],
+    ExternalActionId.Transact,
+  );
+
+  if (
+    feeStructure.feeToken.toLowerCase() !== tokenAddress.toLowerCase()
+  ) {
+    throw new Error(
+      `Hinkal returned an unexpected ${currency} withdrawal fee token.`,
+    );
+  }
+
+  if (feeStructure.flatFee >= grossAmount) {
+    throw new Error(
+      'The withdrawal amount is too small to cover the network fee.',
+    );
+  }
+
+  let low = 0n;
+  let high = grossAmount - feeStructure.flatFee;
+
+  while (low < high) {
+    const mid = (low + high + 1n) / 2n;
+
+    const totalDebit =
+      mid +
+      calculateVariableGrossUp(mid, feeStructure.variableRate) +
+      feeStructure.flatFee;
+
+    if (totalDebit <= grossAmount) {
+      low = mid;
+    } else {
+      high = mid - 1n;
+    }
+  }
+
+  if (low <= 0n) {
+    throw new Error('The withdrawal amount is too small after fees.');
+  }
+
+  const variableFee = calculateVariableGrossUp(
+    low,
+    feeStructure.variableRate,
+  );
+
+  const feeAmount = feeStructure.flatFee + variableFee;
+
+  return {
+    currency,
+    tokenAddress,
+    grossAmount,
+    netAmount: low,
+    feeAmount,
+    feeStructure,
+  };
+}
+
+export async function withdrawArcPrivateToken(
+  recipientAddress: string,
+  preview: WithdrawalFeePreview,
+): Promise<string> {
+  const token = getTokenConfig(preview.currency);
+  const hinkal = getHinkal();
+
+  if (!hinkal) throw new Error('Hinkal is not initialized.');
+
+  if (!isAddress(recipientAddress)) {
+    throw new Error('Enter a valid recipient wallet address.');
+  }
+
+  if (
+    token.address.toLowerCase() !== preview.tokenAddress.toLowerCase()
+  ) {
+    throw new Error('Invalid withdrawal token configuration.');
+  }
+
+  const balance = await getArcPrivateBalance(preview.currency);
+
+  const totalDebit =
+    preview.netAmount +
+    calculateVariableGrossUp(
+      preview.netAmount,
+      preview.feeStructure.variableRate,
+    ) +
+    preview.feeStructure.flatFee;
+
+  if (totalDebit > preview.grossAmount) {
+    throw new Error(
+      'The withdrawal fee has changed. Please refresh the estimate.',
+    );
+  }
+
+  if (balance.balanceRaw < preview.grossAmount) {
+    throw new Error(`Insufficient private ${preview.currency} balance.`);
+  }
+
+  const result = await hinkal.withdraw(
+    ARC_CHAIN_ID,
+    [token.address],
+    [-preview.netAmount],
+    recipientAddress,
+    false,
+    token.address,
+    preview.feeStructure,
+  );
+
+  if (typeof result === 'string') return result;
+
+  const receipt = await result.wait();
+
+  if (!receipt || receipt.status !== 1) {
+    throw new Error('The withdrawal transaction failed.');
+  }
+
+  return receipt.hash;
+}
+
+export function withdrawArcPrivateUsdc(
+  recipientAddress: string,
+  preview: WithdrawalFeePreview,
+): Promise<string> {
+  if (preview.currency !== 'USDC') {
+    throw new Error('This withdrawal preview is not for USDC.');
+  }
+
+  return withdrawArcPrivateToken(recipientAddress, preview);
+}
+
+export function withdrawArcPrivateUsdt(
+  recipientAddress: string,
+  preview: WithdrawalFeePreview,
+): Promise<string> {
+  if (preview.currency !== 'USDT') {
+    throw new Error('This withdrawal preview is not for USDT.');
+  }
+
+  return withdrawArcPrivateToken(recipientAddress, preview);
+}
 
 export async function getArcStuckBalances() {
   const hinkal = getHinkal();
@@ -121,10 +392,10 @@ export async function getArcStuckBalances() {
   }
 
   const balances = await hinkal.getStuckShieldedBalances(
-    [5042002],
+    [ARC_CHAIN_ID],
     true,
     true,
   );
 
-  return balances.get(5042002) ?? [];
-}
+  return balances.get(ARC_CHAIN_ID) ?? [];
+  }

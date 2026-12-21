@@ -63,6 +63,11 @@ export const receiptsApi = {
     api.post(`/v1/receipts/${id}/email`, { toEmail }).then((r) => r.data),
 
   pdfUrl: (id: string) => `${api.defaults.baseURL}/v1/receipts/${id}/pdf`,
+
+    exportHistory: () =>
+    api.get('/v1/receipts/export', {
+      responseType: 'blob',
+    }).then((r) => r.data),
 };
 
 export function downloadReceiptPdf(id: string, filename: string): void {
