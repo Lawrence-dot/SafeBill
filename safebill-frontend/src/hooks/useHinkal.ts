@@ -2,7 +2,7 @@ import { useAccount } from 'wagmi';
 import { useEffect, useState } from 'react';
 import { isAddress } from 'viem';
 import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
-import { wagmiConfig, ACTIVE_CHAIN } from '../lib/wagmi';
+import { wagmiConfig, ACTIVE_CHAIN_ID } from '../lib/wagmi';
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
@@ -18,26 +18,31 @@ export function useHinkal() {
   useEffect(() => {
     let cancelled = false;
 
-    const ready =
-      accountStatus === 'connected' &&
-      !!connector &&
-      !!address &&
-      isAddress(address) &&
-      chainId === ACTIVE_CHAIN.id;
-
-    if (!ready) {
-      // Only wipe the session on a real disconnect, not while reconnecting or on the wrong chain
-      if (accountStatus === 'disconnected') {
-        clearHinkal();
-        initializedFor = null;
-        pendingInit = null;
-      }
+    // Real disconnect: wipe everything
+    if (accountStatus === 'disconnected') {
+      clearHinkal();
+      initializedFor = null;
+      pendingInit = null;
       setStatus('idle');
       return;
     }
 
-    const key = `${address.toLowerCase()}:${chainId}`;
+    // Not ready yet (connecting, reconnecting, no address, wrong chain): do nothing
+    if (
+      accountStatus !== 'connected' ||
+      !connector ||
+      !address ||
+      !isAddress(address) ||
+      Number(chainId) !== ACTIVE_CHAIN_ID
+    ) {
+      setStatus('idle');
+      return;
+    }
 
+    const currentAddress: string = address;
+    const key = `${currentAddress.toLowerCase()}:${Number(chainId)}`;
+
+    // Already initialized for this account and chain
     if (getHinkal() && initializedFor === key) {
       setStatus('ready');
       return;
@@ -67,10 +72,10 @@ export function useHinkal() {
       .then(() => {
         if (!cancelled) setStatus('ready');
       })
-      .catch((e) => {
+      .catch((e: unknown) => {
         if (!cancelled) {
           setStatus('error');
-          setError(e?.message ?? 'Could not initialise Hinkal');
+          setError(e instanceof Error ? e.message : 'Could not initialise Hinkal');
         }
       });
 

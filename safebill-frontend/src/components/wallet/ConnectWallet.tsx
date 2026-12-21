@@ -8,14 +8,14 @@ import {
 } from '@reown/appkit/react';
 import { Button } from '../ui/Button';
 import { useHinkal } from '../../hooks/useHinkal';
-import { ACTIVE_CHAIN } from '../../lib/wagmi';
+import { ACTIVE_CHAIN_ID } from '../../lib/wagmi';
 
 export function ConnectWallet() {
   const { open } = useAppKit();
   const { open: isModalOpen } = useAppKitState();
   const { address, isConnected, status } = useAppKitAccount();
   const { chainId } = useAppKitNetwork();
-  const { status: hinkalStatus } = useHinkal();
+  const { status: hinkalStatus, error: hinkalError } = useHinkal();
 
   const tapLock = useRef(false);
 
@@ -39,7 +39,7 @@ export function ConnectWallet() {
     );
   }
 
-  if (chainId !== ACTIVE_CHAIN.id) {
+  if (Number(chainId) !== ACTIVE_CHAIN_ID) {
     return (
       <div className="flex flex-col items-end gap-1">
         <Button variant="ghost" onClick={() => safeOpen({ view: 'Networks' })}>
@@ -53,16 +53,23 @@ export function ConnectWallet() {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Button
-        variant="ghost"
-        onClick={() => safeOpen({ view: 'Account' })}
-        className="font-mono text-xs"
-      >
-        {address.slice(0, 6)}…{address.slice(-4)}
-      </Button>
-      {hinkalStatus === 'initializing' && (
-        <span className="text-xs text-text-muted">Preparing…</span>
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          onClick={() => safeOpen({ view: 'Account' })}
+          className="font-mono text-xs"
+        >
+          {address.slice(0, 6)}…{address.slice(-4)}
+        </Button>
+        {hinkalStatus === 'initializing' && (
+          <span className="text-xs text-text-muted">Preparing…</span>
+        )}
+      </div>
+      {hinkalStatus === 'error' && hinkalError && (
+        <span className="text-xs text-red-400 max-w-[240px] text-right">
+          {hinkalError}
+        </span>
       )}
     </div>
   );

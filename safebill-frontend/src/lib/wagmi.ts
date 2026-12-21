@@ -1,4 +1,3 @@
-
 import { createAppKit } from '@reown/appkit/react';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
 import { binanceSmartChain, sepolia } from '@reown/appkit/networks';
@@ -28,8 +27,11 @@ createAppKit({
   metadata: {
     name: 'SafeBill',
     description: 'Private invoicing and receipts on BNB Chain',
+    // Must match a domain in your Reown dashboard's allowed list.
+    // For production, consider hardcoding your real URL here.
     url: window.location.origin,
-    icons: [`${window.location.origin}/favicon.ico`],
+    // PNG is more reliable than .ico in mobile wallets
+    icons: [`${window.location.origin}/favicon.png`],
   },
   features: {
     analytics: false,
@@ -44,4 +46,6 @@ createAppKit({
 
 // Sepolia is the active development network.
 export const ACTIVE_CHAIN = sepolia;
+// Plain number for comparisons (avoids AppKit's union types causing TS2367)
+export const ACTIVE_CHAIN_ID: number = 11155111;
 export const ACTIVE_NETWORK_NAME = 'sepolia' as const;
