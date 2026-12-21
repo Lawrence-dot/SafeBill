@@ -3,10 +3,9 @@ import { useRef, useState } from 'react';
 import {
   useAppKit,
   useAppKitAccount,
-  useAppKitNetwork,
   useAppKitState,
 } from '@reown/appkit/react';
-import { useDisconnect } from 'wagmi';
+import { useAccount, useDisconnect, useSwitchChain } from 'wagmi';
 import { Button } from '../ui/Button';
 import { useHinkal } from '../../hooks/useHinkal';
 import { ACTIVE_CHAIN_ID } from '../../lib/wagmi';
@@ -15,13 +14,15 @@ export function ConnectWallet() {
   const { open } = useAppKit();
   const { open: isModalOpen } = useAppKitState();
   const { address, isConnected, status } = useAppKitAccount();
-  const { chainId } = useAppKitNetwork();
+  const { chainId } = useAccount();
   const { status: hinkalStatus, requiresWalletConnect } = useHinkal();
   const { disconnectAsync } = useDisconnect();
+  const { switchChainAsync, isPending: switchingNetwork } = useSwitchChain();
 
   const tapLock = useRef(false);
   const [switchingWallet, setSwitchingWallet] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [networkError, setNetworkError] = useState<string | null>(null);
 
   const isConnecting = status === 'connecting' || status === 'reconnecting';
 
@@ -59,6 +60,26 @@ export function ConnectWallet() {
     }
   };
 
+  const switchToSepolia = async () => {
+    if (tapLock.current || isConnecting || switchingNetwork) return;
+    tapLock.current = true;
+    setNetworkError(null);
+    try {
+      await switchChainAsync({ chainId: ACTIVE_CHAIN_ID });
+    } catch (error) {
+      console.error('Could not add or switch to Sepolia:', error);
+      setNetworkError(
+        error instanceof Error
+          ? error.message
+          : 'Approve adding Sepolia in your wallet, or add the Sepolia network manually.',
+      );
+    } finally {
+      setTimeout(() => {
+        tapLock.current = false;
+      }, 1500);
+    }
+  };
+
   if (!isConnected || !address) {
     return (
       <Button onClick={() => safeOpen()} disabled={isConnecting}>
@@ -70,12 +91,21 @@ export function ConnectWallet() {
   if (Number(chainId) !== ACTIVE_CHAIN_ID) {
     return (
       <div className="flex flex-col items-end gap-1">
-        <Button variant="ghost" onClick={() => safeOpen({ view: 'Networks' })}>
-          Switch to Sepolia
+        <Button
+          variant="ghost"
+          onClick={switchToSepolia}
+          disabled={switchingNetwork || isConnecting}
+        >
+          {switchingNetwork ? 'Waiting for wallet…' : 'Add or switch to Sepolia'}
         </Button>
-        <span className="text-xs text-text-muted max-w-[240px] text-right">
-          If Sepolia is missing, enable test networks in your wallet.
+        <span className="max-w-[240px] text-right text-xs text-text-muted">
+          Your wallet will ask permission to add Sepolia and switch networks.
         </span>
+        {networkError && (
+          <span className="max-w-[240px] text-right text-xs text-danger" role="alert">
+            {networkError}
+          </span>
+        )}
       </div>
     );
   }
