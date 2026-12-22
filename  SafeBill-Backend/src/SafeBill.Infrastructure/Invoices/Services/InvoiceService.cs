@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using SafeBill.Application.Features.Invoices.DTOs;
@@ -8,8 +9,8 @@ namespace SafeBill.Infrastructure.Invoices.Services;
 
 public class InvoiceService(AppDbContext db) : IInvoiceService
 {
-    private static readonly HashSet<string> AllowedCurrencies =
-        new(StringComparer.OrdinalIgnoreCase) { "USDC", "USDT" };
+    private const int ArcTestnetChainId = 5042002;
+    private const int BnbChainId = 56;
 
     // ── List ────────────────────────────────────────────────────────────
     public async Task<IReadOnlyList<InvoiceResponse>> ListAsync(
@@ -55,8 +56,6 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
 
         var paymentIds = payments.Select(p => p.Id).ToList();
 
-        // PaymentEventId is nullable on Receipt (null for settlement receipts).
-        // Filter those out and unwrap `.Value` so Contains(Guid) matches.
         var receiptByPayment = await db.Receipts
             .Where(r => r.PaymentEventId != null
                      && paymentIds.Contains(r.PaymentEventId!.Value))
@@ -153,8 +152,17 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
         if (request.ClientRef.Length > 80)
             throw new ValidationException("Client name must be 80 characters or fewer.");
 
-        if (!AllowedCurrencies.Contains(request.Currency ?? string.Empty))
-            throw new ValidationException("Currency must be USDC or USDT.");
+        var currency = request.Currency?.Trim().ToUpperInvariant();
+
+        var supportedCombination =
+            (request.ChainId == ArcTestnetChainId && currency == "USDC") ||
+            (request.ChainId == BnbChainId && currency == "USDT");
+
+        if (!supportedCombination)
+        {
+            throw new ValidationException(
+                "Supported invoice networks are USDC on Arc Testnet and USDT (BSC-USD) on BNB Chain.");
+        }
 
         if (request.Amount <= 0)
             throw new ValidationException("Amount must be greater than 0.");
@@ -179,7 +187,8 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
         {
             UserId = userId,
             ClientRef = request.ClientRef.Trim(),
-            Currency = request.Currency!.Trim().ToUpperInvariant(),
+            Currency = currency!,
+            ChainId = request.ChainId,
             Amount = request.Amount,
             AmountPaid = 0m,
             Memo = string.IsNullOrWhiteSpace(request.Memo) ? null : request.Memo.Trim(),
@@ -246,18 +255,19 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
     }
 
     // ── Map ─────────────────────────────────────────────────────────────
-    private static InvoiceResponse Map(
-        Invoice invoice,
-        IReadOnlyList<PaymentSummary>? payments) => new(
-        invoice.Id,
-        invoice.ClientRef,
-        invoice.Currency,
-        invoice.Amount,
-        invoice.AmountPaid,
-        invoice.Status.ToString().ToLowerInvariant(),
-        invoice.LinkId,
-        invoice.Memo,
-        invoice.CreatedAt,
-        invoice.PaidAt,
-        payments);
+   private static InvoiceResponse Map(
+    Invoice invoice,
+    IReadOnlyList<PaymentSummary>? payments) => new(
+    invoice.Id,
+    invoice.ClientRef,
+    invoice.Currency,
+    invoice.ChainId,
+    invoice.Amount,
+    invoice.AmountPaid,
+    invoice.Status.ToString().ToLowerInvariant(),
+    invoice.LinkId,
+    invoice.Memo,
+    invoice.CreatedAt,
+    invoice.PaidAt,
+    payments);
 }

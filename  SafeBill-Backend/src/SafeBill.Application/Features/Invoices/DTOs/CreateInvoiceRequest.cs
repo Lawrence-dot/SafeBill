@@ -5,5 +5,5 @@ public record CreateInvoiceRequest(
     string Currency,
     decimal Amount,
     string? Memo,
-    string LinkId);
-
+    string LinkId,
+    int ChainId);

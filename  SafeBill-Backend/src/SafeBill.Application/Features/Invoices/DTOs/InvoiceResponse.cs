@@ -12,6 +12,7 @@ public record InvoiceResponse(
     Guid Id,
     string ClientRef,
     string Currency,
+    int ChainId,
     decimal Amount,
     decimal AmountPaid,
     string Status,

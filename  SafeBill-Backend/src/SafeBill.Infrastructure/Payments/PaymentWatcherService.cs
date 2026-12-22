@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -23,128 +24,178 @@ public class PaymentWatcherService : BackgroundService
     private readonly IServiceProvider _services;
     private readonly ILogger<PaymentWatcherService> _logger;
     private readonly PaymentWatcherOptions _options;
-
-    private readonly HttpClient _http = new()
-    {
-        Timeout = TimeSpan.FromSeconds(30)
-    };
-
-    private long _lastProcessedBlock;
+    private readonly IConfiguration _configuration;
 
     private sealed record TokenDefinition(
         string Currency,
         string Address,
         int Decimals);
 
-    private List<TokenDefinition> SupportedTokens =>
-        new()
-        {
-            new TokenDefinition(
-                "USDC",
-                _options.UsdcAddress,
-                _options.UsdcDecimals),
-
-            new TokenDefinition(
-                "USDT",
-                _options.UsdtAddress,
-                _options.UsdtDecimals)
-        };
-
-    public PaymentWatcherService(
-        IServiceProvider services,
-        IOptions<PaymentWatcherOptions> options,
-        ILogger<PaymentWatcherService> logger)
-    {
-        _services = services;
-        _logger = logger;
-        _options = options.Value;
-    }
+    private sealed record ChainConfiguration(
+        string Name,
+        int ChainId,
+        string RpcUrl,
+        string FactoryAddress,
+        int PollIntervalSeconds,
+        int ConfirmationsRequired,
+        int LookbackBlocks,
+        long? BackfillBlock,
+        List<TokenDefinition> Tokens);
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        if (!_options.Enabled)
+        var watchers = new List<ChainConfiguration>();
+
+        if (_options.Enabled)
         {
-            _logger.LogInformation("Hinkal payment watcher is disabled");
-            return;
+            watchers.Add(new ChainConfiguration(
+                "Arc",
+                _options.ChainId,
+                _options.RpcUrl,
+                _options.FactoryAddress,
+                _options.PollIntervalSeconds,
+                _options.ConfirmationsRequired,
+                _options.LookbackBlocks,
+                _options.BackfillBlock,
+                new List<TokenDefinition>
+                {
+                    new(
+                        "USDC",
+                        _options.UsdcAddress,
+                        _options.UsdcDecimals)
+                }));
         }
 
-        var tokens = SupportedTokens;
+        var bnb = _options.Bnb;
+        var bnbRpcUrl = _configuration["Blockchain:BnbRpcUrl"];
 
-        if (string.IsNullOrWhiteSpace(_options.RpcUrl) ||
-            string.IsNullOrWhiteSpace(_options.FactoryAddress) ||
-            tokens.Any(t =>
-                string.IsNullOrWhiteSpace(t.Address) ||
-                t.Decimals is < 0 or > 28))
+        if (bnb.Enabled)
         {
-            _logger.LogWarning(
-                "Hinkal watcher has invalid RPC, factory or token configuration");
-            return;
+            if (string.IsNullOrWhiteSpace(bnbRpcUrl))
+            {
+                _logger.LogWarning(
+                    "BNB payment watcher is enabled but Blockchain:BnbRpcUrl is missing.");
+            }
+            else
+            {
+                watchers.Add(new ChainConfiguration(
+                    "BNB",
+                    bnb.ChainId,
+                    bnbRpcUrl,
+                    bnb.FactoryAddress,
+                    bnb.PollIntervalSeconds,
+                    bnb.ConfirmationsRequired,
+                    bnb.LookbackBlocks,
+                    bnb.BackfillBlock,
+                    new List<TokenDefinition>
+                    {
+                        new(
+                            "USDT",
+                            bnb.UsdtAddress,
+                            bnb.UsdtDecimals)
+                    }));
+            }
         }
 
-        if (tokens.Select(t => t.Address)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Count() != tokens.Count)
+        if (watchers.Count == 0)
         {
-            _logger.LogWarning(
-                "Hinkal watcher token addresses must be unique");
+            _logger.LogInformation(
+                "All Hinkal payment watchers are disabled.");
             return;
         }
-
-        _logger.LogInformation(
-            "Hinkal watcher starting: chain={Chain}, factory={Factory}, " +
-            "tokens={Tokens}, poll={Poll}s",
-            _options.ChainId,
-            _options.FactoryAddress,
-            string.Join(", ", tokens.Select(t =>
-                $"{t.Currency}:{t.Address} ({t.Decimals} decimals)")),
-            _options.PollIntervalSeconds);
 
         await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+
+        var tasks = watchers.Select(
+            watcher => WatchChainAsync(watcher, stoppingToken));
+
+        await Task.WhenAll(tasks);
+    }
+
+    private async Task WatchChainAsync(
+        ChainConfiguration chain,
+        CancellationToken ct)
+    {
+        if (!ValidateConfiguration(chain))
+            return;
+
+        using var http = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+
+        long lastProcessedBlock = 0;
+
+        _logger.LogInformation(
+            "{Chain} Hinkal watcher starting: chain={ChainId}, factory={Factory}, tokens={Tokens}, poll={Poll}s, confirmations={Confirmations}",
+            chain.Name,
+            chain.ChainId,
+            chain.FactoryAddress,
+            string.Join(", ", chain.Tokens.Select(t =>
+                $"{t.Currency}:{t.Address} ({t.Decimals} decimals)")),
+            chain.PollIntervalSeconds,
+            chain.ConfirmationsRequired);
 
         try
         {
             using var scope = _services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var db = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
 
             var openCount = await db.Invoices.CountAsync(
-                i => i.Status == InvoiceStatus.Pending ||
-                     i.Status == InvoiceStatus.PartiallyPaid,
-                stoppingToken);
+                i => i.ChainId == chain.ChainId &&
+                     (i.Status == InvoiceStatus.Pending ||
+                      i.Status == InvoiceStatus.PartiallyPaid),
+                ct);
 
             _logger.LogInformation(
-                "Hinkal watcher: {Count} open invoice(s) to watch",
+                "{Chain} watcher: {Count} open invoice(s) to watch",
+                chain.Name,
                 openCount);
+        }
+        catch (OperationCanceledException)
+            when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex,
-                "Could not count open invoices at startup");
+            _logger.LogWarning(
+                ex,
+                "{Chain} watcher could not count open invoices",
+                chain.Name);
         }
 
-        if (_options.BackfillBlock is long backfillBlock)
+        if (chain.BackfillBlock is long backfillBlock)
         {
             try
             {
                 _logger.LogInformation(
-                    "Starting Hinkal backfill for block {Block}",
+                    "{Chain} starting backfill for block {Block}",
+                    chain.Name,
                     backfillBlock);
 
-                var backfillLogs = await GetSettlementLogsAsync(
+                var logs = await GetSettlementLogsAsync(
+                    chain,
+                    http,
                     backfillBlock,
                     backfillBlock,
-                    stoppingToken);
+                    ct);
 
                 await ProcessSettlementLogsAsync(
-                    backfillLogs,
-                    stoppingToken);
+                    chain,
+                    logs,
+                    ct);
 
                 _logger.LogInformation(
-                    "Hinkal backfill completed for block {Block}",
+                    "{Chain} backfill completed for block {Block}",
+                    chain.Name,
                     backfillBlock);
             }
             catch (OperationCanceledException)
-                when (stoppingToken.IsCancellationRequested)
+                when (ct.IsCancellationRequested)
             {
                 throw;
             }
@@ -152,19 +203,25 @@ public class PaymentWatcherService : BackgroundService
             {
                 _logger.LogError(
                     ex,
-                    "Hinkal backfill failed for block {Block}",
+                    "{Chain} backfill failed for block {Block}",
+                    chain.Name,
                     backfillBlock);
             }
         }
 
-        while (!stoppingToken.IsCancellationRequested)
+        while (!ct.IsCancellationRequested)
         {
             try
             {
-                await PollAsync(stoppingToken);
+                await PollAsync(
+                    chain,
+                    http,
+                    block => lastProcessedBlock = block,
+                    () => lastProcessedBlock,
+                    ct);
             }
             catch (OperationCanceledException)
-                when (stoppingToken.IsCancellationRequested)
+                when (ct.IsCancellationRequested)
             {
                 break;
             }
@@ -172,15 +229,16 @@ public class PaymentWatcherService : BackgroundService
             {
                 _logger.LogError(
                     ex,
-                    "Hinkal settlement polling failed");
+                    "{Chain} Hinkal settlement polling failed",
+                    chain.Name);
             }
 
             try
             {
                 await Task.Delay(
                     TimeSpan.FromSeconds(
-                        Math.Max(1, _options.PollIntervalSeconds)),
-                    stoppingToken);
+                        Math.Max(1, chain.PollIntervalSeconds)),
+                    ct);
             }
             catch (OperationCanceledException)
             {
@@ -188,35 +246,100 @@ public class PaymentWatcherService : BackgroundService
             }
         }
 
-        _logger.LogInformation("Hinkal payment watcher stopped");
+        _logger.LogInformation(
+            "{Chain} Hinkal payment watcher stopped",
+            chain.Name);
     }
 
-    private async Task PollAsync(CancellationToken ct)
+    private bool ValidateConfiguration(ChainConfiguration chain)
     {
-        var currentBlock = await GetBlockNumberAsync(ct);
-        var toBlock = currentBlock - _options.ConfirmationsRequired;
+        if (string.IsNullOrWhiteSpace(chain.RpcUrl) ||
+            string.IsNullOrWhiteSpace(chain.FactoryAddress) ||
+            chain.Tokens.Count == 0 ||
+            chain.Tokens.Any(t =>
+                string.IsNullOrWhiteSpace(t.Address) ||
+                t.Decimals is < 0 or > 28))
+        {
+            _logger.LogWarning(
+                "{Chain} watcher has invalid RPC, factory or token configuration",
+                chain.Name);
+
+            return false;
+        }
+
+        try
+        {
+            _ = ToAddressTopic(chain.FactoryAddress);
+
+            foreach (var token in chain.Tokens)
+                _ = ToAddressTopic(token.Address);
+        }
+        catch (FormatException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "{Chain} watcher has an invalid contract address",
+                chain.Name);
+
+            return false;
+        }
+
+        if (chain.Tokens.Select(t => t.Address)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count() != chain.Tokens.Count)
+        {
+            _logger.LogWarning(
+                "{Chain} watcher token addresses must be unique",
+                chain.Name);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task PollAsync(
+        ChainConfiguration chain,
+        HttpClient http,
+        Action<long> setLastProcessedBlock,
+        Func<long> getLastProcessedBlock,
+        CancellationToken ct)
+    {
+        var currentBlock = await GetBlockNumberAsync(
+            chain,
+            http,
+            ct);
+
+        var toBlock = currentBlock - chain.ConfirmationsRequired;
 
         if (toBlock <= 0)
             return;
 
-        if (_lastProcessedBlock == 0)
+        var lastProcessedBlock = getLastProcessedBlock();
+
+        if (lastProcessedBlock == 0)
         {
-            _lastProcessedBlock = Math.Max(
+            lastProcessedBlock = Math.Max(
                 0,
-                currentBlock - _options.LookbackBlocks - 1);
+                currentBlock - chain.LookbackBlocks - 1);
+
+            setLastProcessedBlock(lastProcessedBlock);
 
             _logger.LogInformation(
-                "Hinkal watcher starting scan from block {Start} (current {Current})",
-                _lastProcessedBlock + 1,
+                "{Chain} watcher starting scan from block {Start} (current {Current})",
+                chain.Name,
+                lastProcessedBlock + 1,
                 currentBlock);
         }
 
-        if (toBlock <= _lastProcessedBlock)
+        if (toBlock <= lastProcessedBlock)
             return;
 
-        var fromBlock = _lastProcessedBlock + 1;
+        var fromBlock = lastProcessedBlock + 1;
 
         var logs = await GetSettlementLogsAsync(
+            chain,
+            http,
             fromBlock,
             toBlock,
             ct);
@@ -224,18 +347,24 @@ public class PaymentWatcherService : BackgroundService
         if (logs.Count > 0)
         {
             _logger.LogInformation(
-                "Fetched {Count} Hinkal settlement event(s) from block {From} to {To}",
+                "{Chain} fetched {Count} settlement event(s) from block {From} to {To}",
+                chain.Name,
                 logs.Count,
                 fromBlock,
                 toBlock);
         }
 
-        await ProcessSettlementLogsAsync(logs, ct);
+        await ProcessSettlementLogsAsync(
+            chain,
+            logs,
+            ct);
 
-        _lastProcessedBlock = toBlock;
+        setLastProcessedBlock(toBlock);
     }
 
     private async Task<long> GetBlockNumberAsync(
+        ChainConfiguration chain,
+        HttpClient http,
         CancellationToken ct)
     {
         var payload = new
@@ -246,12 +375,18 @@ public class PaymentWatcherService : BackgroundService
             @params = Array.Empty<object>()
         };
 
-        var result = await SendRpcAsync<JsonElement>(payload, ct);
+        var result = await SendRpcAsync<JsonElement>(
+            chain,
+            http,
+            payload,
+            ct);
 
         return ParseHexLong(result.GetString() ?? "0x0");
     }
 
     private async Task<List<HinkalSettlementLog>> GetSettlementLogsAsync(
+        ChainConfiguration chain,
+        HttpClient http,
         long fromBlock,
         long toBlock,
         CancellationToken ct)
@@ -266,6 +401,8 @@ public class PaymentWatcherService : BackgroundService
                 toBlock);
 
             var chunkLogs = await FetchLogChunkWithFallbackAsync(
+                chain,
+                http,
                 current,
                 chunkEnd,
                 ct);
@@ -279,6 +416,8 @@ public class PaymentWatcherService : BackgroundService
 
     private async Task<List<HinkalSettlementLog>>
         FetchLogChunkWithFallbackAsync(
+            ChainConfiguration chain,
+            HttpClient http,
             long fromBlock,
             long toBlock,
             CancellationToken ct)
@@ -286,6 +425,8 @@ public class PaymentWatcherService : BackgroundService
         try
         {
             return await FetchLogChunkAsync(
+                chain,
+                http,
                 fromBlock,
                 toBlock,
                 ct);
@@ -301,17 +442,22 @@ public class PaymentWatcherService : BackgroundService
             var mid = fromBlock + (toBlock - fromBlock) / 2;
 
             _logger.LogWarning(
-                "eth_getLogs range {From}-{To} exceeded max results. Splitting at {Mid}",
+                "{Chain} eth_getLogs range {From}-{To} exceeded max results. Splitting at {Mid}",
+                chain.Name,
                 fromBlock,
                 toBlock,
                 mid);
 
             var left = await FetchLogChunkWithFallbackAsync(
+                chain,
+                http,
                 fromBlock,
                 mid,
                 ct);
 
             var right = await FetchLogChunkWithFallbackAsync(
+                chain,
+                http,
                 mid + 1,
                 toBlock,
                 ct);
@@ -321,13 +467,13 @@ public class PaymentWatcherService : BackgroundService
     }
 
     private async Task<List<HinkalSettlementLog>> FetchLogChunkAsync(
+        ChainConfiguration chain,
+        HttpClient http,
         long fromBlock,
         long toBlock,
         CancellationToken ct)
     {
-        var tokens = SupportedTokens;
-
-        var tokenTopics = tokens
+        var tokenTopics = chain.Tokens
             .Select(t => ToAddressTopic(t.Address))
             .ToArray();
 
@@ -340,7 +486,7 @@ public class PaymentWatcherService : BackgroundService
             {
                 new
                 {
-                    address = _options.FactoryAddress.ToLowerInvariant(),
+                    address = chain.FactoryAddress.ToLowerInvariant(),
                     topics = new object[]
                     {
                         SettlementTopic,
@@ -354,6 +500,8 @@ public class PaymentWatcherService : BackgroundService
         };
 
         var result = await SendRpcAsync<JsonElement>(
+            chain,
+            http,
             payload,
             ct);
 
@@ -372,7 +520,7 @@ public class PaymentWatcherService : BackgroundService
 
             if (!string.Equals(
                 emitter,
-                _options.FactoryAddress,
+                chain.FactoryAddress,
                 StringComparison.OrdinalIgnoreCase))
             {
                 continue;
@@ -395,7 +543,7 @@ public class PaymentWatcherService : BackgroundService
             var vaultAddress = ExtractTopicAddress(topics[1]);
             var tokenAddress = ExtractTopicAddress(topics[2]);
 
-            var token = tokens.FirstOrDefault(t =>
+            var token = chain.Tokens.FirstOrDefault(t =>
                 string.Equals(
                     t.Address,
                     tokenAddress,
@@ -413,8 +561,10 @@ public class PaymentWatcherService : BackgroundService
             if (data.Length < 130)
             {
                 _logger.LogWarning(
-                    "Ignoring malformed Hinkal settlement event: {Data}",
+                    "{Chain} ignoring malformed settlement event: {Data}",
+                    chain.Name,
                     data);
+
                 continue;
             }
 
@@ -455,6 +605,8 @@ public class PaymentWatcherService : BackgroundService
     }
 
     private async Task<T> SendRpcAsync<T>(
+        ChainConfiguration chain,
+        HttpClient http,
         object payload,
         CancellationToken ct)
     {
@@ -469,8 +621,8 @@ public class PaymentWatcherService : BackgroundService
                 Encoding.UTF8,
                 "application/json");
 
-            using var response = await _http.PostAsync(
-                _options.RpcUrl,
+            using var response = await http.PostAsync(
+                chain.RpcUrl,
                 content,
                 ct);
 
@@ -504,7 +656,8 @@ public class PaymentWatcherService : BackgroundService
                         : delay;
 
                     _logger.LogWarning(
-                        "Arc RPC returned HTTP {StatusCode}. Retry {Attempt}/{MaxAttempts} in {DelaySeconds} seconds.",
+                        "{Chain} RPC returned HTTP {StatusCode}. Retry {Attempt}/{MaxAttempts} in {DelaySeconds} seconds.",
+                        chain.Name,
                         statusCode,
                         attempt,
                         maxAttempts,
@@ -515,7 +668,7 @@ public class PaymentWatcherService : BackgroundService
                 }
 
                 throw new HttpRequestException(
-                    $"Arc RPC returned HTTP {statusCode}: {responseJson}",
+                    $"{chain.Name} RPC returned HTTP {statusCode}: {responseJson}",
                     null,
                     response.StatusCode);
             }
@@ -527,7 +680,7 @@ public class PaymentWatcherService : BackgroundService
                 out var error))
             {
                 throw new InvalidOperationException(
-                    $"RPC error: {error}");
+                    $"{chain.Name} RPC error: {error}");
             }
 
             var result = doc.RootElement.GetProperty("result");
@@ -535,14 +688,15 @@ public class PaymentWatcherService : BackgroundService
             return JsonSerializer.Deserialize<T>(
                 result.GetRawText())
                 ?? throw new InvalidOperationException(
-                    "RPC returned null");
+                    $"{chain.Name} RPC returned null");
         }
 
         throw new InvalidOperationException(
-            "Arc RPC retry attempts exhausted.");
+            $"{chain.Name} RPC retry attempts exhausted.");
     }
 
     private async Task ProcessSettlementLogsAsync(
+        ChainConfiguration chain,
         List<HinkalSettlementLog> logs,
         CancellationToken ct)
     {
@@ -560,7 +714,9 @@ public class PaymentWatcherService : BackgroundService
             .ToList();
 
         var invoices = await db.Invoices
-            .Where(i => vaultAddresses.Contains(i.LinkId.ToLower()))
+            .Where(i =>
+                i.ChainId == chain.ChainId &&
+                vaultAddresses.Contains(i.LinkId.ToLower()))
             .ToListAsync(ct);
 
         var invoiceByLink = invoices
@@ -571,8 +727,10 @@ public class PaymentWatcherService : BackgroundService
         if (invoiceByLink.Count == 0)
         {
             _logger.LogDebug(
-                "No matching invoices found for {Count} settlement event(s)",
+                "{Chain}: no matching invoices found for {Count} settlement event(s)",
+                chain.Name,
                 logs.Count);
+
             return;
         }
 
@@ -583,7 +741,7 @@ public class PaymentWatcherService : BackgroundService
 
         var existing = await db.PaymentEvents
             .Where(p =>
-                p.ChainId == _options.ChainId &&
+                p.ChainId == chain.ChainId &&
                 txHashes.Contains(p.TxHash))
             .Select(p => new
             {
@@ -616,10 +774,31 @@ public class PaymentWatcherService : BackgroundService
                 StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogWarning(
-                    "Ignoring {Token} settlement for invoice {InvoiceId} denominated in {InvoiceCurrency}",
+                    "{Chain}: ignoring {Token} settlement for invoice {InvoiceId} denominated in {InvoiceCurrency}",
+                    chain.Name,
                     log.Currency,
                     invoice.Id,
                     invoice.Currency);
+
+                continue;
+            }
+
+            var expectedToken = chain.Tokens.FirstOrDefault(t =>
+                string.Equals(
+                    t.Currency,
+                    invoice.Currency,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (expectedToken == null ||
+                !string.Equals(
+                    expectedToken.Address,
+                    log.TokenAddress,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "{Chain}: ignoring settlement with unexpected token for invoice {InvoiceId}",
+                    chain.Name,
+                    invoice.Id);
 
                 continue;
             }
@@ -637,7 +816,7 @@ public class PaymentWatcherService : BackgroundService
                 TxHash = log.TxHash,
                 LogIndex = log.LogIndex,
                 BlockNumber = log.BlockNumber,
-                ChainId = _options.ChainId,
+                ChainId = chain.ChainId,
                 VaultAddress = vault,
                 TokenAddress = log.TokenAddress.ToLowerInvariant(),
                 Amount = log.DepositAmount,
@@ -663,9 +842,8 @@ public class PaymentWatcherService : BackgroundService
             updated = true;
 
             _logger.LogInformation(
-                "Hinkal settlement recorded: invoice={InvoiceId}, " +
-                "net={NetAmount} {Currency}, fee={RelayFee}, " +
-                "total={Paid}/{Total}, status={Status}, tx={TxHash}, logIndex={LogIndex}",
+                "{Chain} settlement recorded: invoice={InvoiceId}, net={NetAmount} {Currency}, fee={RelayFee}, total={Paid}/{Total}, status={Status}, tx={TxHash}, logIndex={LogIndex}",
+                chain.Name,
                 invoice.Id,
                 log.DepositAmount,
                 log.Currency,
@@ -735,12 +913,6 @@ public class PaymentWatcherService : BackgroundService
         return (decimal)value / divisor;
     }
 
-    public override void Dispose()
-    {
-        _http.Dispose();
-        base.Dispose();
-    }
-
     private sealed class HinkalSettlementLog
     {
         public string TxHash { get; set; } = default!;
@@ -751,5 +923,17 @@ public class PaymentWatcherService : BackgroundService
         public string Currency { get; set; } = default!;
         public decimal DepositAmount { get; set; }
         public decimal RelayFee { get; set; }
+    }
+
+    public PaymentWatcherService(
+        IServiceProvider services,
+        IOptions<PaymentWatcherOptions> options,
+        IConfiguration configuration,
+        ILogger<PaymentWatcherService> logger)
+    {
+        _services = services;
+        _logger = logger;
+        _options = options.Value;
+        _configuration = configuration;
     }
 }

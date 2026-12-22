@@ -417,6 +417,9 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
 
+                    b.Property<int>("ChainId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ClientRef")
                         .IsRequired()
                         .HasMaxLength(80)
