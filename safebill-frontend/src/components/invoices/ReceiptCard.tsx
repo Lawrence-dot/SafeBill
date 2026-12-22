@@ -1,9 +1,13 @@
+
 import { QRCodeSVG } from 'qrcode.react';
 import type { Receipt } from '../../api/receipts';
 import { explorerTxUrl } from '../../api/paymenturi';
 
 const fmt = (n: number) =>
-  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 interface Props {
   receipt: Receipt;
@@ -17,9 +21,19 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
 
   const isSettlement = receipt.kind === 'settlement';
   const isPartial = !isSettlement && receipt.amount < receipt.invoiceAmount;
-  const pct = receipt.invoiceAmount > 0
-    ? Math.round((receipt.amount / receipt.invoiceAmount) * 100)
-    : 100;
+
+  const pct =
+    receipt.invoiceAmount > 0
+      ? Math.min(
+          100,
+          Math.round((receipt.amount / receipt.invoiceAmount) * 100)
+        )
+      : 100;
+
+  const hasPaymentBreakdown =
+    !isSettlement &&
+    receipt.relayFee != null &&
+    receipt.netAmount != null;
 
   return (
     <div
@@ -34,9 +48,14 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
               SafeBill
             </p>
             <p className="mt-1 text-2xl font-medium tracking-tight">
-              {isSettlement ? 'Settlement Receipt' : isPartial ? 'Partial Payment Receipt' : 'Payment Receipt'}
+              {isSettlement
+                ? 'Settlement Receipt'
+                : isPartial
+                  ? 'Partial Payment Receipt'
+                  : 'Payment Receipt'}
             </p>
           </div>
+
           <div className="flex items-start gap-4">
             {receipt.logoDataUrl && (
               <img
@@ -45,9 +64,12 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
                 className="h-12 w-12 rounded-sm object-contain"
               />
             )}
+
             <div className="text-right">
               <p className="text-xs text-text-muted">Receipt no.</p>
-              <p className="mt-1 font-mono text-sm tabular">{receipt.receiptNumber}</p>
+              <p className="mt-1 font-mono text-sm tabular">
+                {receipt.receiptNumber}
+              </p>
             </div>
           </div>
         </div>
@@ -64,25 +86,62 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
 
         {/* Amount + status */}
         <div className="mb-6 flex flex-col gap-6 border-y border-line py-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            {/* Status banner */}
+          <div className="min-w-0 flex-1">
             {isSettlement && (
               <p className="mb-2 text-xs font-bold uppercase tracking-widest text-success">
                 Paid in full
               </p>
             )}
-            <p className="text-xs text-text-muted">Amount paid</p>
+
+            <p className="text-xs text-text-muted">
+              {isSettlement ? 'Amount paid' : 'Gross amount paid'}
+            </p>
+
             <p className="mt-1 font-mono text-4xl tabular">
               {fmt(receipt.amount)}{' '}
-              <span className="text-xl text-text-muted">{receipt.currency}</span>
+              <span className="text-xl text-text-muted">
+                {receipt.currency}
+              </span>
             </p>
+
+            {/* Relay fee breakdown */}
+            {hasPaymentBreakdown && (
+              <div className="mt-5 max-w-sm rounded-sm bg-bg p-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  Payment breakdown
+                </p>
+
+                <div className="flex items-center justify-between gap-4 text-sm">
+                  <span className="text-text-muted">Gross payment</span>
+                  <span className="font-mono tabular">
+                    {fmt(receipt.amount)} {receipt.currency}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between gap-4 text-sm">
+                  <span className="text-text-muted">Hinkal relay fee</span>
+                  <span className="font-mono tabular">
+                    −{fmt(receipt.relayFee!)} {receipt.currency}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-4 border-t border-line pt-3 text-sm font-semibold">
+                  <span>Net amount received</span>
+                  <span className="font-mono tabular text-success">
+                    {fmt(receipt.netAmount!)} {receipt.currency}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {isPartial && (
               <>
                 <div className="mt-3 max-w-xs">
                   <p className="text-xs text-text-muted">
-                    of {fmt(receipt.invoiceAmount)} {receipt.currency} invoice total ({pct}%)
+                    of {fmt(receipt.invoiceAmount)} {receipt.currency} invoice
+                    total ({pct}%)
                   </p>
+
                   <div
                     role="progressbar"
                     aria-label="Share of the invoice covered by this payment"
@@ -91,9 +150,13 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
                     aria-valuemax={100}
                     className="mt-2 h-1.5 w-full overflow-hidden rounded-sm bg-bg"
                   >
-                    <div className="h-full rounded-sm bg-accent" style={{ width: `${pct}%` }} />
+                    <div
+                      className="h-full rounded-sm bg-accent"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                 </div>
+
                 <div className="mt-4">
                   <span className="-rotate-3 inline-flex items-center gap-1.5 rounded-full border-2 border-accent px-3 py-1 text-xs font-bold uppercase tracking-widest text-accent">
                     Partial payment
@@ -143,6 +206,7 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
             small
             breakAll
           />
+
           {isPartial && (
             <Field
               label="Invoice total"
@@ -150,10 +214,11 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
               mono
             />
           )}
+
           {receipt.memo && <Field label="For" value={receipt.memo} />}
         </dl>
 
-        {/* Transactions — single for payment, multiple for settlement */}
+        {/* Transactions */}
         {receipt.kind === 'payment' && receipt.txHash && (
           <div className="mb-6 rounded-sm bg-bg p-4">
             <p className="mb-1 text-xs text-text-muted">Transaction</p>
@@ -201,8 +266,8 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
           {isSettlement
             ? `This settlement receipt confirms that invoice #${receipt.invoiceId.slice(0, 8)} was paid in full — ${fmt(receipt.amount)} ${receipt.currency} received across ${parseTxHashes(receipt.paymentTxHashes ?? '[]').length} payment(s). Payment was received privately via Hinkal. Scan the QR code to verify against SafeBill's records.`
             : isPartial
-            ? `This receipt confirms a partial payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)} (total ${fmt(receipt.invoiceAmount)} ${receipt.currency}). The invoice is not yet fully paid.`
-            : `This receipt confirms payment of invoice #${receipt.invoiceId.slice(0, 8)}. Payment was received privately via Hinkal. Scan the QR code to verify against SafeBill's records.`}
+              ? `This receipt confirms a gross payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)} (total ${fmt(receipt.invoiceAmount)} ${receipt.currency}). The invoice is not yet fully paid.`
+              : `This receipt confirms a gross payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)}. Payment was received privately via Hinkal. Scan the QR code to verify against SafeBill's records.`}
         </p>
       </div>
     </div>
@@ -212,7 +277,9 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
 function parseTxHashes(json: string): string[] {
   try {
     const arr = JSON.parse(json);
-    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : [];
+    return Array.isArray(arr)
+      ? arr.filter((x) => typeof x === 'string')
+      : [];
   } catch {
     return [];
   }

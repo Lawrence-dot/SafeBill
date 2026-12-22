@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +12,10 @@ const columns =
   'sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_6rem_1rem]';
 
 const fmt = (n: number) =>
-  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 export function ReceiptsPage() {
   const { data: receipts = [], isLoading } = useQuery({
@@ -81,7 +85,10 @@ export function ReceiptsPage() {
 
             <ul>
               {receipts.map((r) => (
-                <li key={r.id} className="border-t border-line first:border-t-0 sm:first:border-t">
+                <li
+                  key={r.id}
+                  className="border-t border-line first:border-t-0 sm:first:border-t"
+                >
                   <Link
                     to={`/app/receipts/${r.id}`}
                     className={`group grid grid-cols-[minmax(0,1fr)_auto] ${columns} items-center gap-x-4 gap-y-1 py-3 text-sm hover:bg-text/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-text`}
@@ -89,15 +96,30 @@ export function ReceiptsPage() {
                     <span className="col-start-1 row-start-1 truncate font-medium sm:col-start-2">
                       {r.clientName}
                     </span>
+
                     <span className="col-start-2 row-start-1 text-right font-mono tabular whitespace-nowrap sm:col-start-3 sm:text-left">
-                      {fmt(r.amount)} {r.currency}
+                      <span className="block">
+                        {fmt(r.amount)} {r.currency}
+                      </span>
+
+                      {r.kind === 'payment' &&
+                        r.relayFee != null &&
+                        r.netAmount != null && (
+                          <span className="mt-1 block text-xs text-text-muted">
+                            Fee: {fmt(r.relayFee)} · Net:{' '}
+                            {fmt(r.netAmount)}
+                          </span>
+                        )}
                     </span>
+
                     <span className="col-start-1 row-start-2 truncate font-mono text-xs tabular text-text-muted sm:row-start-1 sm:text-text">
                       {r.receiptNumber}
                     </span>
+
                     <span className="col-start-2 row-start-2 text-right font-mono text-xs tabular text-text-muted whitespace-nowrap sm:col-start-4 sm:row-start-1 sm:text-left sm:text-sm">
                       {new Date(r.paidAt).toLocaleDateString()}
                     </span>
+
                     <span
                       aria-hidden="true"
                       className="hidden text-text-muted group-hover:text-text sm:col-start-5 sm:row-start-1 sm:block"

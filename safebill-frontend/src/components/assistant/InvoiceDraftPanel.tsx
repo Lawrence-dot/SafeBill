@@ -1,10 +1,12 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ReceiveVaultNetwork } from '@hinkal/common';
 import { aiApi, type InvoiceDraftResponse } from '../../api/ai';
-import { invoicesApi } from '../../api/invoices';
-import { getHinkal } from '../../lib/hinkal';
+import { invoicesApi, type InvoiceCurrency } from '../../api/invoices';
+import { getHinkal, ARC_CHAIN_ID } from '../../lib/hinkal';
+import { BNB_CHAIN_ID } from '../../lib/wagmi';
 import { useHinkal } from '../../hooks/useHinkal';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -14,6 +16,7 @@ interface EditedDraft {
   clientRef: string;
   amount: number;
   memo: string;
+  currency: InvoiceCurrency;
 }
 
 export function InvoiceDraftPanel() {
@@ -23,6 +26,7 @@ export function InvoiceDraftPanel() {
   const ready = hinkalStatus === 'ready';
 
   const [prompt, setPrompt] = useState('');
+  const [currency, setCurrency] = useState<InvoiceCurrency>('USDC');
   const [draft, setDraft] = useState<InvoiceDraftResponse | null>(null);
   const [edited, setEdited] = useState<EditedDraft | null>(null);
   const [isDrafting, setIsDrafting] = useState(false);
@@ -39,12 +43,13 @@ export function InvoiceDraftPanel() {
     setEdited(null);
 
     try {
-      const response = await aiApi.draftInvoice(prompt.trim(), 'USDC');
+      const response = await aiApi.draftInvoice(prompt.trim(), currency);
       setDraft(response);
       setEdited({
         clientRef: response.clientRef ?? '',
         amount: response.amount ?? 0,
         memo: response.memo ?? '',
+        currency,
       });
     } catch (err) {
       const status = (err as { response?: { status?: number } })?.response?.status;
@@ -79,8 +84,14 @@ export function InvoiceDraftPanel() {
       return;
     }
 
+    const chainId =
+      edited.currency === 'USDT' ? BNB_CHAIN_ID : ARC_CHAIN_ID;
+
+    const network =
+      edited.currency === 'USDT' ? 'BNB Chain' : 'Arc Testnet';
+
     const confirmed = window.confirm(
-      `Create invoice for ${edited.clientRef.trim()} — ${edited.amount} USDC?`,
+      `Create invoice for ${edited.clientRef.trim()} — ${edited.amount} ${edited.currency} on ${network}?`,
     );
     if (!confirmed) return;
 
@@ -93,7 +104,8 @@ export function InvoiceDraftPanel() {
 
       const invoice = await invoicesApi.create({
         clientRef: edited.clientRef.trim(),
-        currency: 'USDC',
+        currency: edited.currency,
+        chainId,
         amount: edited.amount,
         memo: edited.memo.trim(),
         linkId,
@@ -115,6 +127,9 @@ export function InvoiceDraftPanel() {
     setEdited((prev) => (prev ? { ...prev, [key]: value } : prev));
   }
 
+  const draftNetwork =
+    edited?.currency === 'USDT' ? 'BNB Chain' : 'Arc Testnet';
+
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -133,7 +148,7 @@ export function InvoiceDraftPanel() {
               id="draft-prompt"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Create an invoice for John Doe for 150 USDC for website development"
+              placeholder={`Create an invoice for John Doe for 150 ${currency} for website development`}
               rows={3}
               disabled={isDrafting}
               className="min-h-[88px] resize-y rounded-sm border border-line bg-surface px-3 py-2
@@ -144,11 +159,20 @@ export function InvoiceDraftPanel() {
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <div className="flex flex-col gap-2 sm:w-40">
-              <label className="text-sm text-text-muted">Currency</label>
-              <div className="flex min-h-11 items-center rounded-sm border border-line bg-surface px-3 py-2 text-text">
-                USDC
-              </div>
+            <div className="flex flex-col gap-2 sm:w-48">
+              <label htmlFor="draft-currency" className="text-sm text-text-muted">
+                Currency and network
+              </label>
+              <select
+                id="draft-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as InvoiceCurrency)}
+                disabled={isDrafting || !!draft}
+                className="min-h-11 rounded-sm border border-line bg-surface px-3 py-2 text-text focus:border-accent focus:outline-none disabled:opacity-50"
+              >
+                <option value="USDC">USDC · Arc Testnet</option>
+                <option value="USDT">USDT · BNB Chain</option>
+              </select>
             </div>
 
             <Button type="submit" loading={isDrafting} disabled={!prompt.trim()}>
@@ -193,12 +217,12 @@ export function InvoiceDraftPanel() {
               onChange={(e) => updateField('memo', e.target.value)}
             />
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_140px]">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_160px]">
               <Input
                 id="draft-amount"
-                label="Amount (USDC)"
+                label={`Amount (${edited.currency})`}
                 type="number"
-                step="0.000001"
+                step={edited.currency === 'USDT' ? '0.000000000000000001' : '0.000001'}
                 inputMode="decimal"
                 placeholder="150.00"
                 value={edited.amount === 0 ? '' : edited.amount}
@@ -209,9 +233,9 @@ export function InvoiceDraftPanel() {
               />
 
               <div className="flex flex-col gap-2">
-                <label className="text-sm text-text-muted">Currency</label>
+                <label className="text-sm text-text-muted">Network</label>
                 <div className="flex min-h-11 items-center rounded-sm border border-line bg-surface px-3 py-2 text-text">
-                  USDC
+                  {draftNetwork}
                 </div>
               </div>
             </div>

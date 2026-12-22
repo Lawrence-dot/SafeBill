@@ -2,7 +2,12 @@
 import { useAccount } from 'wagmi';
 import { useEffect, useState } from 'react';
 import { isAddress } from 'viem';
-import { initHinkal, getHinkal, clearHinkal } from '../lib/hinkal';
+import {
+  initHinkal,
+  getHinkal,
+  clearHinkal,
+  getBnbReceiveVaultDiagnostics,
+} from '../lib/hinkal';
 import {
   wagmiConfig,
   ACTIVE_CHAIN_ID,
@@ -11,11 +16,38 @@ import {
 
 type Status = 'idle' | 'initializing' | 'ready' | 'error';
 
-// Shared across every component that calls useHinkal(), so only one init runs at a time.
 let pendingInit: Promise<void> | null = null;
 let initializedFor: string | null = null;
 
+let diagnosticsFor: string | null = null;
+let pendingDiagnostics: Promise<void> | null = null;
+
 const SUPPORTED_CHAIN_IDS = [ACTIVE_CHAIN_ID, BNB_CHAIN_ID];
+
+function runBnbDiagnostics(key: string) {
+  if (diagnosticsFor === key || pendingDiagnostics) {
+    return;
+  }
+
+  diagnosticsFor = key;
+
+  pendingDiagnostics = getBnbReceiveVaultDiagnostics()
+    .then((diagnostics) => {
+      console.info(
+        'BNB Receive Vault Diagnostics:',
+        diagnostics,
+      );
+    })
+    .catch((error: unknown) => {
+      console.error(
+        'BNB Receive Vault Diagnostics failed:',
+        error,
+      );
+    })
+    .finally(() => {
+      pendingDiagnostics = null;
+    });
+}
 
 function isInvalidAddressRpcError(error: unknown) {
   const seen = new Set<object>();
@@ -23,6 +55,7 @@ function isInvalidAddressRpcError(error: unknown) {
 
   while (current && typeof current === 'object' && !seen.has(current)) {
     seen.add(current);
+
     const candidate = current as {
       message?: unknown;
       details?: unknown;
@@ -62,6 +95,9 @@ export function useHinkal() {
       clearHinkal();
       initializedFor = null;
       pendingInit = null;
+      diagnosticsFor = null;
+      pendingDiagnostics = null;
+
       setStatus('idle');
       setError(null);
       setRequiresWalletConnect(false);
@@ -85,6 +121,7 @@ export function useHinkal() {
     const key = `${currentAddress.toLowerCase()}:${currentChainId}`;
 
     if (getHinkal() && initializedFor === key) {
+      runBnbDiagnostics(key);
       setStatus('ready');
       return;
     }
@@ -93,6 +130,8 @@ export function useHinkal() {
       clearHinkal();
       initializedFor = null;
       pendingInit = null;
+      diagnosticsFor = null;
+      pendingDiagnostics = null;
     }
 
     if (!pendingInit) {
@@ -111,9 +150,10 @@ export function useHinkal() {
 
     pendingInit
       .then(() => {
-        if (!cancelled) {
-          setStatus('ready');
-        }
+        if (cancelled) return;
+
+        runBnbDiagnostics(key);
+        setStatus('ready');
       })
       .catch((e: unknown) => {
         console.error('Hinkal init failed:', e);

@@ -10,12 +10,13 @@ import { ReceiveVaultNetwork } from '@hinkal/common';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { useHinkal } from '../hooks/useHinkal';
-import { getHinkal } from '../lib/hinkal';
+import { ARC_CHAIN_ID, getHinkal } from '../lib/hinkal';
+import { BNB_CHAIN_ID } from '../lib/wagmi';
 import { invoicesApi } from '../api/invoices';
 
 const schema = z.object({
   clientRef: z.string().min(1, 'Client name is required').max(80),
-  currency: z.enum(['USDC']),
+  currency: z.enum(['USDC', 'USDT']),
   amount: z.coerce.number().positive('Amount must be greater than 0'),
   memo: z.string().min(1, 'Description is required').max(140),
 });
@@ -32,12 +33,17 @@ export function InvoiceCreatePage() {
 
   const {
     register,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
-    defaultValues: { currency: "USDC" },
+    defaultValues: { currency: 'USDC' },
   });
+
+  const selectedCurrency = watch('currency');
+  const selectedChainId =
+    selectedCurrency === 'USDT' ? BNB_CHAIN_ID : ARC_CHAIN_ID;
 
   const ready = isConnected && status === 'ready';
 
@@ -77,6 +83,7 @@ export function InvoiceCreatePage() {
       const invoice = await invoicesApi.create({
         clientRef: values.clientRef,
         currency: values.currency,
+        chainId: selectedChainId,
         amount: values.amount,
         memo: values.memo,
         linkId: record.vaultAddress,
@@ -139,7 +146,7 @@ export function InvoiceCreatePage() {
             id="amount"
             label="Amount"
             type="number"
-            step="0.000001"
+            step={selectedCurrency === 'USDT' ? '0.000000000000000001' : '0.000001'}
             inputMode="decimal"
             placeholder="500.00"
             {...register('amount')}
@@ -159,10 +166,15 @@ export function InvoiceCreatePage() {
               {...register('currency')}
               className="min-h-11 rounded-sm border border-line bg-surface px-3 py-2 text-text focus:border-accent focus:outline-none"
             >
-              <option value="USDC">USDC</option>
+              <option value="USDC">USDC · Arc Testnet</option>
+              <option value="USDT">USDT · BNB Chain</option>
             </select>
           </div>
         </div>
+
+        <p className="text-xs text-text-muted">
+          Payment network: {selectedCurrency === 'USDT' ? 'BNB Chain' : 'Arc Testnet'}
+        </p>
 
         {submitError && (
           <p

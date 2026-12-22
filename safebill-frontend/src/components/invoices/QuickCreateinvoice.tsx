@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,13 +8,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ReceiveVaultNetwork } from '@hinkal/common';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
-import { getHinkal } from '../../lib/hinkal';
+import { getHinkal, ARC_CHAIN_ID } from '../../lib/hinkal';
+import { BNB_CHAIN_ID } from '../../lib/wagmi';
 import { invoicesApi } from '../../api/invoices';
 
 const schema = z.object({
   clientRef: z.string().min(1, 'Required').max(80),
   memo: z.string().min(1, 'Required').max(140),
-  currency: z.literal('USDC'),
+  currency: z.enum(['USDC', 'USDT']),
   amount: z.coerce.number().positive('Must be greater than 0'),
 });
 
@@ -29,6 +31,7 @@ export function QuickCreateInvoice() {
 
   const {
     register,
+    watch,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -36,6 +39,10 @@ export function QuickCreateInvoice() {
     resolver: zodResolver(schema),
     defaultValues: { currency: 'USDC' },
   });
+
+  const selectedCurrency = watch('currency');
+  const selectedChainId =
+    selectedCurrency === 'USDT' ? BNB_CHAIN_ID : ARC_CHAIN_ID;
 
   async function onSubmit(values: FormOutput) {
     const hinkal = getHinkal();
@@ -55,7 +62,8 @@ export function QuickCreateInvoice() {
 
       const invoice = await invoicesApi.create({
         clientRef: values.clientRef,
-        currency: 'USDC',
+        currency: values.currency,
+        chainId: selectedChainId,
         amount: values.amount,
         memo: values.memo,
         linkId: record.vaultAddress,
@@ -122,12 +130,12 @@ export function QuickCreateInvoice() {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1fr_140px_auto] md:items-end">
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
         <Input
           id="quick-amount"
-          label="Amount (USDC)"
+          label={`Amount (${selectedCurrency})`}
           type="number"
-          step="0.000001"
+          step={selectedCurrency === 'USDT' ? '0.000000000000000001' : '0.000001'}
           inputMode="decimal"
           placeholder="500.00"
           {...register('amount')}
@@ -136,11 +144,20 @@ export function QuickCreateInvoice() {
         />
 
         <div className="flex flex-col gap-2">
-          <label className="text-sm text-text-muted">Currency</label>
-          <div className="flex min-h-11 items-center rounded-sm border border-line bg-surface px-3 py-2 text-text">
-            USDC
-          </div>
-          <input type="hidden" {...register('currency')} />
+          <label
+            htmlFor="quick-currency"
+            className="text-sm text-text-muted"
+          >
+            Currency
+          </label>
+          <select
+            id="quick-currency"
+            {...register('currency')}
+            className="min-h-11 rounded-sm border border-line bg-surface px-3 py-2 text-text focus:border-accent focus:outline-none"
+          >
+            <option value="USDC">USDC · Arc Testnet</option>
+            <option value="USDT">USDT · BNB Chain</option>
+          </select>
         </div>
 
         <Button type="submit" loading={isSubmitting}>

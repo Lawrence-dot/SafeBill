@@ -62,7 +62,7 @@ function TransactionRow({
           <span className={incoming ? 'text-success' : 'text-text'}>
             {incoming ? '+' : '-'}
             {formatAmount(
-              incoming ? transaction.netAmount : transaction.grossAmount,
+              transaction.grossAmount,
               transaction.currency,
             )}
           </span>

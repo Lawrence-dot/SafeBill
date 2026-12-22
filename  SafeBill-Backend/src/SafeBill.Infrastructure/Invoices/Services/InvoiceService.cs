@@ -68,7 +68,12 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
                 g => g.Key,
                 g => (IReadOnlyList<PaymentSummary>)g
                     .Select(p => new PaymentSummary(
-                        p.Id, p.Amount, p.TxHash, p.BlockNumber, p.DetectedAt,
+                        p.Id,
+                        p.Amount,
+                        p.RelayFee,
+                        p.TxHash,
+                        p.BlockNumber,
+                        p.DetectedAt,
                         receiptByPayment.TryGetValue(p.Id, out var rid) ? rid : null))
                     .ToList());
 
@@ -85,7 +90,9 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
     {
         var invoice = await db.Invoices
             .FirstOrDefaultAsync(i => i.Id == id && i.UserId == userId, cancellationToken);
-        if (invoice is null) return null;
+
+        if (invoice is null)
+            return null;
 
         var payments = await db.PaymentEvents
             .Where(p => p.InvoiceId == invoice.Id)
@@ -102,7 +109,12 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
 
         var summaries = payments
             .Select(p => new PaymentSummary(
-                p.Id, p.Amount, p.TxHash, p.BlockNumber, p.DetectedAt,
+                p.Id,
+                p.Amount,
+                p.RelayFee,
+                p.TxHash,
+                p.BlockNumber,
+                p.DetectedAt,
                 receiptByPayment.TryGetValue(p.Id, out var rid) ? rid : null))
             .ToList();
 
@@ -126,7 +138,8 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
             .Take(Math.Clamp(take, 1, 500))
             .ToListAsync(cancellationToken);
 
-        if (rows.Count == 0) return Array.Empty<PaymentSummary>();
+        if (rows.Count == 0)
+            return Array.Empty<PaymentSummary>();
 
         var ids = rows.Select(p => p.Id).ToList();
 
@@ -137,8 +150,14 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
             .ToDictionaryAsync(r => r.PaymentEventId, r => r.Id, cancellationToken);
 
         return rows.Select(p => new PaymentSummary(
-            p.Id, p.Amount, p.TxHash, p.BlockNumber, p.DetectedAt,
-            receiptByPayment.TryGetValue(p.Id, out var rid) ? rid : null)).ToList();
+            p.Id,
+            p.Amount,
+            p.RelayFee,
+            p.TxHash,
+            p.BlockNumber,
+            p.DetectedAt,
+            receiptByPayment.TryGetValue(p.Id, out var rid) ? rid : null))
+            .ToList();
     }
 
     // ── Create ──────────────────────────────────────────────────────────
@@ -149,6 +168,7 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
     {
         if (string.IsNullOrWhiteSpace(request.ClientRef))
             throw new ValidationException("Client name is required.");
+
         if (request.ClientRef.Length > 80)
             throw new ValidationException("Client name must be 80 characters or fewer.");
 
@@ -174,11 +194,13 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
             throw new ValidationException("Payment link is required.");
 
         var linkId = request.LinkId.Trim().ToLowerInvariant();
+
         if (!linkId.StartsWith("0x") || linkId.Length != 42)
             throw new ValidationException("Payment link must be a valid 0x-prefixed address.");
 
         var linkTaken = await db.Invoices
             .AnyAsync(i => i.LinkId == linkId, cancellationToken);
+
         if (linkTaken)
             throw new ValidationException(
                 "This payment link is already attached to another invoice.");
@@ -199,6 +221,7 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
 
         db.Invoices.Add(invoice);
         await db.SaveChangesAsync(cancellationToken);
+
         return Map(invoice, null);
     }
 
@@ -211,14 +234,18 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
     {
         var invoice = await db.Invoices
             .FirstOrDefaultAsync(i => i.Id == id && i.UserId == userId, cancellationToken);
-        if (invoice is null) return null;
+
+        if (invoice is null)
+            return null;
 
         if (request.ClientRef is not null)
         {
             if (string.IsNullOrWhiteSpace(request.ClientRef))
                 throw new ValidationException("Client name cannot be empty.");
+
             if (request.ClientRef.Length > 80)
                 throw new ValidationException("Client name must be 80 characters or fewer.");
+
             invoice.ClientRef = request.ClientRef.Trim();
         }
 
@@ -226,11 +253,14 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
         {
             if (request.Memo.Length > 140)
                 throw new ValidationException("Memo must be 140 characters or fewer.");
+
             invoice.Memo = string.IsNullOrWhiteSpace(request.Memo)
-                ? null : request.Memo.Trim();
+                ? null
+                : request.Memo.Trim();
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
         return Map(invoice, null);
     }
 
@@ -242,6 +272,7 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
     {
         var invoice = await db.Invoices
             .FirstOrDefaultAsync(i => i.Id == id && i.UserId == userId, cancellationToken);
+
         if (invoice is null)
             throw new ValidationException("Invoice not found.");
 
@@ -255,19 +286,19 @@ public class InvoiceService(AppDbContext db) : IInvoiceService
     }
 
     // ── Map ─────────────────────────────────────────────────────────────
-   private static InvoiceResponse Map(
-    Invoice invoice,
-    IReadOnlyList<PaymentSummary>? payments) => new(
-    invoice.Id,
-    invoice.ClientRef,
-    invoice.Currency,
-    invoice.ChainId,
-    invoice.Amount,
-    invoice.AmountPaid,
-    invoice.Status.ToString().ToLowerInvariant(),
-    invoice.LinkId,
-    invoice.Memo,
-    invoice.CreatedAt,
-    invoice.PaidAt,
-    payments);
+    private static InvoiceResponse Map(
+        Invoice invoice,
+        IReadOnlyList<PaymentSummary>? payments) => new(
+            invoice.Id,
+            invoice.ClientRef,
+            invoice.Currency,
+            invoice.ChainId,
+            invoice.Amount,
+            invoice.AmountPaid,
+            invoice.Status.ToString().ToLowerInvariant(),
+            invoice.LinkId,
+            invoice.Memo,
+            invoice.CreatedAt,
+            invoice.PaidAt,
+            payments);
 }

@@ -1,10 +1,14 @@
+
 import { api } from './client';
 
 export type InvoiceStatus = 'pending' | 'partiallypaid' | 'paid' | 'expired';
 
+export type InvoiceCurrency = 'USDC' | 'USDT';
+
 export interface PaymentSummary {
   id: string;
   amount: number;
+  relayFee: number;
   txHash: string;
   blockNumber: number;
   detectedAt: string;
@@ -14,7 +18,8 @@ export interface PaymentSummary {
 export interface Invoice {
   id: string;
   clientRef: string;
-  currency: 'USDC' | 'USDT';
+  currency: InvoiceCurrency;
+  chainId: number;
   amount: number;
   amountPaid: number;
   status: InvoiceStatus;
@@ -27,7 +32,8 @@ export interface Invoice {
 
 export interface CreateInvoicePayload {
   clientRef: string;
-  currency: 'USDC' | 'USDT';
+  currency: InvoiceCurrency;
+  chainId: number;
   amount: number;
   memo: string | null;
   linkId: string;

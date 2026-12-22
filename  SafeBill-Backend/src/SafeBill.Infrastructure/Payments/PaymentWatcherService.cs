@@ -826,7 +826,9 @@ public class PaymentWatcherService : BackgroundService
 
             db.PaymentEvents.Add(paymentEvent);
 
-            invoice.AmountPaid += log.DepositAmount;
+           var grossPaymentAmount = log.DepositAmount + log.RelayFee;
+
+            invoice.AmountPaid += grossPaymentAmount;
 
             if (invoice.AmountPaid >= invoice.Amount)
             {
@@ -837,22 +839,22 @@ public class PaymentWatcherService : BackgroundService
             {
                 invoice.Status = InvoiceStatus.PartiallyPaid;
             }
-
             existingKeys.Add(key);
             updated = true;
 
-            _logger.LogInformation(
-                "{Chain} settlement recorded: invoice={InvoiceId}, net={NetAmount} {Currency}, fee={RelayFee}, total={Paid}/{Total}, status={Status}, tx={TxHash}, logIndex={LogIndex}",
-                chain.Name,
-                invoice.Id,
-                log.DepositAmount,
-                log.Currency,
-                log.RelayFee,
-                invoice.AmountPaid,
-                invoice.Amount,
-                invoice.Status,
-                log.TxHash,
-                log.LogIndex);
+        _logger.LogInformation(
+            "{Chain} settlement recorded: invoice={InvoiceId}, netReceived={NetAmount} {Currency}, relayFee={RelayFee}, grossPaid={GrossAmount}, totalPaid={Paid}/{Total}, status={Status}, tx={TxHash}, logIndex={LogIndex}",
+            chain.Name,
+            invoice.Id,
+            log.DepositAmount,
+            log.Currency,
+            log.RelayFee,
+            grossPaymentAmount,
+            invoice.AmountPaid,
+            invoice.Amount,
+            invoice.Status,
+            log.TxHash,
+            log.LogIndex);
         }
 
         if (updated)

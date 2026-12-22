@@ -577,6 +577,9 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .HasMaxLength(140)
                         .HasColumnType("nvarchar(140)");
 
+                    b.Property<decimal?>("NetAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -594,6 +597,9 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
+
+                    b.Property<decimal?>("RelayFee")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("TxHash")
                         .HasMaxLength(66)

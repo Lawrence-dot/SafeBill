@@ -11,6 +11,8 @@ export interface Receipt {
   issuerName: string;
   clientName: string;
   amount: number;
+  relayFee: number | null;
+  netAmount: number | null;
   invoiceAmount: number;
   currency: 'USDC' | 'USDT';
   paidAt: string;

@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -27,11 +28,20 @@ import {
 
 type View = 'private' | 'public';
 
-const formatAmount = (amount: number) =>
-  amount.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
-  });
+const formatAmount = (amount?: number | null) => {
+  return (amount ?? 0).toLocaleString();
+};
+
+function getNetworkName(chainId: number): string {
+  switch (chainId) {
+    case 5042002:
+      return 'Arc Testnet';
+    case 56:
+      return 'BNB Chain';
+    default:
+      return `Chain ${chainId}`;
+  }
+}
 
 export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -131,15 +141,28 @@ export function InvoiceDetailPage() {
   );
   const isFullyPaid = currentInvoice.status === 'paid';
 
-  const isSupportedCurrency = currentInvoice.currency === 'USDC';
+  const networkName = getNetworkName(currentInvoice.chainId);
 
-  const paymentUri = isSupportedCurrency
-    ? buildPaymentUri(
+  const isSupportedCurrency =
+    (currentInvoice.currency === 'USDC' &&
+      currentInvoice.chainId === 5042002) ||
+    (currentInvoice.currency === 'USDT' &&
+      currentInvoice.chainId === 56);
+
+  let paymentUri = '';
+
+  if (isSupportedCurrency && !isFullyPaid) {
+    try {
+      paymentUri = buildPaymentUri(
         currentInvoice.linkId,
-        'USDC',
+        currentInvoice.currency,
         remaining || currentInvoice.amount,
-      )
-    : '';
+        currentInvoice.chainId,
+      );
+    } catch {
+      paymentUri = '';
+    }
+  }
 
   const progressPct =
     currentInvoice.amount > 0
@@ -296,6 +319,10 @@ export function InvoiceDetailPage() {
                   </span>
                 </Row>
 
+                <Row label="Network" hidden={false}>
+                  {networkName}
+                </Row>
+
                 <Row label="Description" hidden={isPublic}>
                   {currentInvoice.memo ?? (
                     <span className="text-text-muted">—</span>
@@ -410,8 +437,8 @@ export function InvoiceDetailPage() {
 
               <p className="mb-4 text-xs text-text-muted">
                 This is the one-time receive address Hinkal created for this
-                invoice. The client can send the full amount or partial
-                payments — each lands in your private balance.
+                invoice on {networkName}. The client can send the full amount
+                or partial payments — each lands in your private balance.
               </p>
 
               <div className="flex items-center gap-3">
@@ -425,12 +452,15 @@ export function InvoiceDetailPage() {
               </div>
 
               <a
-                href={explorerAddressUrl(currentInvoice.linkId)}
+                href={explorerAddressUrl(
+                  currentInvoice.linkId,
+                  currentInvoice.chainId,
+                )}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-4 inline-block text-xs text-text-muted underline hover:text-text"
               >
-                View on explorer ↗
+                View on {networkName} explorer ↗
               </a>
             </Card>
           )}
@@ -445,22 +475,23 @@ export function InvoiceDetailPage() {
                   : 'Client pays'}
               </h2>
 
-              {isSupportedCurrency ? (
+              {isSupportedCurrency && paymentUri ? (
                 <div className="flex flex-col items-center">
                   <div className="rounded-md bg-bnb-softLight p-4">
                     <QRCodeSVG value={paymentUri} size={220} />
                   </div>
 
                   <p className="mt-4 text-center text-xs text-text-muted">
-                    Scan with any wallet. Pre-filled for{' '}
-                    {formatAmount(remaining || currentInvoice.amount)} USDC
-                    to the vault address.
+                    Scan with a compatible wallet on {networkName}. Pre-filled
+                    for{' '}
+                    {formatAmount(remaining || currentInvoice.amount)}{' '}
+                    {currentInvoice.currency} to the vault address.
                   </p>
                 </div>
               ) : (
                 <p className="text-sm text-danger">
-                  Payment QR codes are unavailable for this currency on Arc
-                  Testnet. This invoice is retained for historical reference.
+                  A payment QR code is unavailable for this invoice's
+                  currency and network combination.
                 </p>
               )}
             </Card>
@@ -680,6 +711,8 @@ function PaymentRow({
   const hasBusinessName = !!profile?.businessName?.trim();
   const isGenerating = generatingFor === payment.id;
 
+  const grossAmount = payment.amount + payment.relayFee;
+
   if (payment.receiptId && isLoading) {
     return (
       <Card>
@@ -709,8 +742,14 @@ function PaymentRow({
     return (
       <Card>
         <h3 className="mb-4 text-sm font-medium">
-          Receipt for {formatAmount(payment.amount)} {invoice.currency}
+          Receipt for {formatAmount(grossAmount)} {invoice.currency}
         </h3>
+
+        <p className="mb-4 text-xs text-text-muted">
+          Net received: {formatAmount(payment.amount)} {invoice.currency}
+          {' · '}
+          Relay fee: {formatAmount(payment.relayFee)} {invoice.currency}
+        </p>
 
         <GenerateReceiptForm
           onSubmit={(payload) =>
@@ -736,18 +775,35 @@ function PaymentRow({
 
   return (
     <Card>
-      <div className="mb-3 flex items-baseline justify-between">
-        <span className="font-mono tabular text-lg">
-          {formatAmount(payment.amount)} {invoice.currency}
-        </span>
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs text-text-muted">Net received</p>
+          <span className="font-mono tabular text-lg">
+            {formatAmount(payment.amount)} {invoice.currency}
+          </span>
+        </div>
 
-        <span className="text-xs text-text-muted">
+        <span className="text-right text-xs text-text-muted">
           {new Date(payment.detectedAt).toLocaleString()}
         </span>
       </div>
 
+      <dl className="mb-4 flex flex-col gap-2 border-t border-border pt-3">
+        <Row label="Relay fee" hidden={false}>
+          <span className="font-mono tabular">
+            {formatAmount(payment.relayFee)} {invoice.currency}
+          </span>
+        </Row>
+
+        <Row label="Gross payment" hidden={false}>
+          <span className="font-mono tabular font-medium">
+            {formatAmount(grossAmount)} {invoice.currency}
+          </span>
+        </Row>
+      </dl>
+
       <a
-        href={explorerTxUrl(payment.txHash)}
+        href={explorerTxUrl(payment.txHash, invoice.chainId)}
         target="_blank"
         rel="noreferrer"
         className="mb-4 block break-all font-mono text-xs text-text-muted hover:text-accent"

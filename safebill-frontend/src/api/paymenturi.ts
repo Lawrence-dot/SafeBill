@@ -3,7 +3,6 @@ type SupportedCurrency = 'USDC' | 'USDT';
 
 const ARC_TESTNET_CHAIN_ID = 5042002;
 
-// Arc Testnet currently supports USDC only.
 const TOKEN_ADDRESSES: Record<
   number,
   Record<SupportedCurrency, string | undefined>
@@ -92,9 +91,7 @@ export function buildPaymentUri(
   const token = TOKEN_ADDRESSES[chainId]?.[currency];
 
   if (!token) {
-    throw new Error(
-      `${currency} is not supported on this network.`,
-    );
+    throw new Error(`${currency} is not supported on this network.`);
   }
 
   const decimals = TOKEN_DECIMALS[currency];
@@ -111,9 +108,11 @@ export function explorerAddressUrl(
     return `https://testnet.arcscan.app/address/${address}`;
   }
 
-  return chainId === 56
-    ? `https://bscscan.com/address/${address}`
-    : `https://sepolia.etherscan.io/address/${address}`;
+  if (chainId === 56) {
+    return `https://bscscan.com/address/${address}`;
+  }
+
+  return `https://sepolia.etherscan.io/address/${address}`;
 }
 
 export function explorerTxUrl(
@@ -124,7 +123,9 @@ export function explorerTxUrl(
     return `https://testnet.arcscan.app/tx/${txHash}`;
   }
 
-  return chainId === 56
-    ? `https://bscscan.com/tx/${txHash}`
-    : `https://sepolia.etherscan.io/tx/${txHash}`;
+  if (chainId === 56) {
+    return `https://bscscan.com/tx/${txHash}`;
+  }
+
+  return `https://sepolia.etherscan.io/tx/${txHash}`;
 }

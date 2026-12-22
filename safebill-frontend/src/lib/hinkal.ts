@@ -1,9 +1,13 @@
 
 import { prepareWagmiHinkal } from '@hinkal/common/providers/prepareWagmiHinkal';
-import { getAccount } from 'wagmi/actions';
+import { getAccount, readContract } from 'wagmi/actions';
 import { isAddress } from 'viem';
 import type { Connector, Config } from 'wagmi';
-import { BNB_NETWORK_NAME, BNB_CHAIN_ID } from './wagmi';
+import {
+  BNB_NETWORK_NAME,
+  BNB_CHAIN_ID,
+  wagmiConfig,
+} from './wagmi';
 import { ExternalActionId } from '@hinkal/common';
 import type { FeeStructure } from '@hinkal/common';
 
@@ -27,6 +31,16 @@ export const BNB_USDT_ADDRESS =
   '0x55d398326f99059fF775485246999027B3197955' as const;
 
 export const BNB_USDT_DECIMALS = 18;
+
+const ERC20_BALANCE_ABI = [
+  {
+    type: 'function',
+    name: 'balanceOf',
+    stateMutability: 'view',
+    inputs: [{ name: 'account', type: 'address' }],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+] as const;
 
 export type SupportedCurrency = 'USDC' | 'USDT';
 
@@ -556,6 +570,66 @@ export function withdrawArcPrivateUsdt(
   }
 
   return withdrawArcPrivateToken(recipientAddress, preview);
+}
+
+export async function getBnbReceiveVaultDiagnostics() {
+  const hinkal = getHinkal();
+
+  if (!hinkal) {
+    throw new Error('Hinkal is not initialized.');
+  }
+
+  const supported = hinkal.isReceiveVaultSupported(BNB_CHAIN_ID);
+  const account = await hinkal.getReceiveVaultAccount();
+
+  const isBnbEvmRecord = (record: (typeof account.entries)[number]) =>
+    record.network === 'evm' &&
+    (!record.chainIds || record.chainIds.includes(BNB_CHAIN_ID));
+
+  const bnbEntries = account.entries.filter(isBnbEvmRecord);
+
+  const bnbBlockedFunds = account.blockedFunds
+    .filter(
+      (fund) =>
+        fund.chainId === BNB_CHAIN_ID &&
+        isBnbEvmRecord(fund.record),
+    )
+    .map((fund) => ({
+      record: fund.record,
+      chainId: fund.chainId,
+      tokenAddress: fund.erc20Address,
+      amount: fund.amount.toString(),
+      reason: fund.reason,
+    }));
+
+  const vaultBalances = await Promise.all(
+    bnbEntries.map(async (entry) => {
+      const balance = await readContract(wagmiConfig, {
+        address: BNB_USDT_ADDRESS,
+        abi: ERC20_BALANCE_ABI,
+        functionName: 'balanceOf',
+        args: [entry.vaultAddress as `0x${string}`],
+        chainId: BNB_CHAIN_ID,
+      });
+
+      return {
+        vaultAddress: entry.vaultAddress,
+        usdtBalanceRaw: balance.toString(),
+        usdtBalance:
+          Number(balance) / 10 ** BNB_USDT_DECIMALS,
+      };
+    }),
+  );
+
+  return {
+    chainId: BNB_CHAIN_ID,
+    supported,
+    entries: bnbEntries,
+    vaultBalances,
+    blockedFunds: bnbBlockedFunds,
+    totalEntries: bnbEntries.length,
+    totalBlockedFunds: bnbBlockedFunds.length,
+  };
 }
 
 export async function getArcStuckBalances() {
