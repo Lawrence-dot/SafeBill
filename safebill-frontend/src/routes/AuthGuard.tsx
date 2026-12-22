@@ -1,12 +1,18 @@
+
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAccount, useSignMessage } from 'wagmi';
 import { useHinkal } from '../hooks/useHinkal';
 import { ensureWalletSession } from '../lib/walletAuth';
 import { ConnectWallet } from '../components/wallet/ConnectWallet';
-import { ACTIVE_CHAIN_ID } from '../lib/wagmi';
+import {
+  ACTIVE_CHAIN_ID,
+  BNB_CHAIN_ID,
+} from '../lib/wagmi';
 
 type SessionState = 'idle' | 'checking' | 'ready' | 'error';
+
+const SUPPORTED_CHAIN_IDS = [ACTIVE_CHAIN_ID, BNB_CHAIN_ID];
 
 export function AuthGuard() {
   const { isConnected, address, chainId, status: accountStatus } = useAccount();
@@ -18,16 +24,18 @@ export function AuthGuard() {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  // Remembers which address/attempt already requested a signature,
-  // so StrictMode or re-renders can't send a second sign request
   const signedFor = useRef<string | null>(null);
 
+  const isSupportedNetwork = SUPPORTED_CHAIN_IDS.includes(Number(chainId));
+
   useEffect(() => {
-    if (!isConnected || !address) return;
+    if (!isConnected || !address || !isSupportedNetwork) return;
     if (hinkalStatus !== 'ready') return;
 
     const key = `${address.toLowerCase()}:${attempt}`;
+
     if (signedFor.current === key) return;
+
     signedFor.current = key;
 
     setSessionState('checking');
@@ -36,34 +44,51 @@ export function AuthGuard() {
     ensureWalletSession(address, signMessageAsync)
       .then(() => setSessionState('ready'))
       .catch((e: unknown) => {
-        signedFor.current = null; // allow a retry
-        setSessionError(e instanceof Error ? e.message : 'Could not create a session.');
+        signedFor.current = null;
+        setSessionError(
+          e instanceof Error ? e.message : 'Could not create a session.',
+        );
         setSessionState('error');
       });
-  }, [isConnected, address, hinkalStatus, attempt, signMessageAsync]);
+  }, [
+    isConnected,
+    address,
+    isSupportedNetwork,
+    hinkalStatus,
+    attempt,
+    signMessageAsync,
+  ]);
 
-  // Reset when the wallet disconnects or the account changes
   useEffect(() => {
-    if (!isConnected) {
-      signedFor.current = null;
-      setSessionState('idle');
-    }
-  }, [isConnected, address]);
+    signedFor.current = null;
+    setSessionState('idle');
+    setSessionError(null);
+  }, [address]);
 
-  if (accountStatus === 'connecting' || accountStatus === 'reconnecting') {
+  if (
+    accountStatus === 'connecting' ||
+    accountStatus === 'reconnecting'
+  ) {
     return <CenteredMessage text="Reconnecting your wallet…" />;
   }
 
   if (!isConnected) {
-    return <Navigate to="/connect" state={{ from: location.pathname }} replace />;
+    return (
+      <Navigate
+        to="/connect"
+        state={{ from: location.pathname }}
+        replace
+      />
+    );
   }
 
-  if (Number(chainId) !== ACTIVE_CHAIN_ID) {
+  if (!isSupportedNetwork) {
     return (
       <div className="grid min-h-screen place-items-center bg-bg px-6">
         <div className="flex max-w-sm flex-col items-center gap-4 text-center">
           <p className="text-sm text-text-muted">
-            SafeBill runs on Sepolia. Switch your wallet's network to continue.
+            SafeBill supports Arc Testnet and BNB Smart Chain. Switch your
+            wallet to either supported network to continue.
           </p>
           <ConnectWallet />
         </div>
@@ -79,7 +104,11 @@ export function AuthGuard() {
     return (
       <CenteredError
         message={hinkalError ?? 'Could not start a Hinkal session.'}
-        action={<Link to="/connect" className="text-text underline">Reconnect</Link>}
+        action={
+          <Link to="/connect" className="text-text underline">
+            Reconnect
+          </Link>
+        }
       />
     );
   }
@@ -95,7 +124,7 @@ export function AuthGuard() {
         action={
           <button
             onClick={() => setAttempt((n) => n + 1)}
-            className="text-text underline cursor-pointer"
+            className="cursor-pointer text-text underline"
           >
             Try again
           </button>
@@ -116,8 +145,12 @@ function CenteredMessage({ text }: { text: string }) {
 }
 
 function CenteredError({
-  message, action,
-}: { message: string; action: React.ReactNode }) {
+  message,
+  action,
+}: {
+  message: string;
+  action: React.ReactNode;
+}) {
   return (
     <div className="grid min-h-screen place-items-center bg-bg px-6">
       <div className="max-w-sm text-center">
