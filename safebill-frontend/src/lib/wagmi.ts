@@ -3,7 +3,9 @@ import { createAppKit } from '@reown/appkit/react';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
 import { arcTestnet, bsc } from 'viem/chains';
 
-const projectId = import.meta.env.VITE_WC_PROJECT_ID as string | undefined;
+const projectId = import.meta.env.VITE_WC_PROJECT_ID as
+  | string
+  | undefined;
 
 if (!projectId) {
   throw new Error(
@@ -11,7 +13,7 @@ if (!projectId) {
   );
 }
 
-const networks = [arcTestnet, bsc] as const;
+const networks = [bsc, arcTestnet] as const;
 
 export const wagmiAdapter = new WagmiAdapter({
   networks: [...networks],
@@ -19,6 +21,21 @@ export const wagmiAdapter = new WagmiAdapter({
 });
 
 export const wagmiConfig = wagmiAdapter.wagmiConfig;
+
+// Default network for SafeBill wallet connections.
+export const DEFAULT_CHAIN = bsc;
+export const DEFAULT_CHAIN_ID = 56;
+export const DEFAULT_NETWORK_NAME = 'bsc' as const;
+
+// Arc Testnet configuration retained for existing Arc functionality.
+export const ACTIVE_CHAIN = arcTestnet;
+export const ACTIVE_CHAIN_ID = 5042002;
+export const ACTIVE_NETWORK_NAME = 'arc-testnet' as const;
+
+// BNB Chain configuration.
+export const BNB_CHAIN = bsc;
+export const BNB_CHAIN_ID = 56;
+export const BNB_NETWORK_NAME = 'bsc' as const;
 
 createAppKit({
   adapters: [wagmiAdapter],
@@ -41,12 +58,3 @@ createAppKit({
     '--w3m-accent': '#F0B90B',
   },
 });
-
-// Existing Arc defaults retained for Arc-specific functionality.
-export const ACTIVE_CHAIN = arcTestnet;
-export const ACTIVE_CHAIN_ID: number = 5042002;
-export const ACTIVE_NETWORK_NAME = 'arc-testnet' as const;
-
-export const BNB_CHAIN = bsc;
-export const BNB_CHAIN_ID = 56;
-export const BNB_NETWORK_NAME = 'bsc' as const;

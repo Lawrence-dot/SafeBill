@@ -1,5 +1,6 @@
 
 import { useAccount } from 'wagmi';
+import { switchChain } from 'wagmi/actions';
 import { useEffect, useState } from 'react';
 import { isAddress } from 'viem';
 import {
@@ -10,7 +11,6 @@ import {
 } from '../lib/hinkal';
 import {
   wagmiConfig,
-  ACTIVE_CHAIN_ID,
   BNB_CHAIN_ID,
 } from '../lib/wagmi';
 
@@ -22,8 +22,6 @@ let initializedFor: string | null = null;
 let diagnosticsFor: string | null = null;
 let pendingDiagnostics: Promise<void> | null = null;
 
-const SUPPORTED_CHAIN_IDS = [ACTIVE_CHAIN_ID, BNB_CHAIN_ID];
-
 function runBnbDiagnostics(key: string) {
   if (diagnosticsFor === key || pendingDiagnostics) {
     return;
@@ -33,16 +31,10 @@ function runBnbDiagnostics(key: string) {
 
   pendingDiagnostics = getBnbReceiveVaultDiagnostics()
     .then((diagnostics) => {
-      console.info(
-        'BNB Receive Vault Diagnostics:',
-        diagnostics,
-      );
+      console.info('BNB Receive Vault Diagnostics:', diagnostics);
     })
     .catch((error: unknown) => {
-      console.error(
-        'BNB Receive Vault Diagnostics failed:',
-        error,
-      );
+      console.error('BNB Receive Vault Diagnostics failed:', error);
     })
     .finally(() => {
       pendingDiagnostics = null;
@@ -104,21 +96,18 @@ export function useHinkal() {
       return;
     }
 
-    const currentChainId = Number(chainId);
-
     if (
       accountStatus !== 'connected' ||
       !connector ||
       !address ||
-      !isAddress(address) ||
-      !SUPPORTED_CHAIN_IDS.includes(currentChainId)
+      !isAddress(address)
     ) {
       setStatus('idle');
       return;
     }
 
     const currentAddress = address;
-    const key = `${currentAddress.toLowerCase()}:${currentChainId}`;
+    const key = `${currentAddress.toLowerCase()}:${BNB_CHAIN_ID}`;
 
     if (getHinkal() && initializedFor === key) {
       runBnbDiagnostics(key);
@@ -129,13 +118,19 @@ export function useHinkal() {
     if (initializedFor && initializedFor !== key) {
       clearHinkal();
       initializedFor = null;
-      pendingInit = null;
       diagnosticsFor = null;
-      pendingDiagnostics = null;
     }
 
     if (!pendingInit) {
-      pendingInit = initHinkal(connector, wagmiConfig)
+      pendingInit = (async () => {
+        if (Number(chainId) !== BNB_CHAIN_ID) {
+          await switchChain(wagmiConfig, {
+            chainId: BNB_CHAIN_ID,
+          });
+        }
+
+        await initHinkal(connector, wagmiConfig);
+      })()
         .then(() => {
           initializedFor = key;
         })
