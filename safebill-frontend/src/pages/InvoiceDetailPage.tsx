@@ -497,7 +497,7 @@ export function InvoiceDetailPage() {
             </Card>
           )}
 
-          {isFullyPaid && (
+          {isFullyPaid && payments.length > 1 && (
             <SettlementReceiptBlock
               invoiceId={currentInvoice.id}
               invoice={currentInvoice}
@@ -627,7 +627,7 @@ function SettlementReceiptBlock({
     return (
       <Card>
         <h2 className="mb-4 text-sm font-medium">
-          Generate full payment receipt
+          Generate Full Receipt
         </h2>
 
         <p className="mb-6 text-xs text-text-muted">
@@ -674,12 +674,12 @@ function SettlementReceiptBlock({
     <Card>
       <h2 className="mb-2 text-sm font-medium">Full payment receipt</h2>
       <p className="mb-4 text-xs text-text-muted">
-        This invoice is fully paid. Generate a settlement receipt covering all{' '}
-        {(invoice.payments ?? []).length} payment(s).
+        This invoice was paid through {(invoice.payments ?? []).length} payments.
+        Generate one full receipt covering the entire invoice and all payments.
       </p>
 
       <Button onClick={() => setGenerating(true)}>
-        Generate settlement receipt
+        Generate Full Receipt
       </Button>
     </Card>
   );

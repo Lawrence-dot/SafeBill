@@ -1,4 +1,4 @@
-// src/components/wallet/ConnectWallet.tsx
+
 import { useRef, useState } from 'react';
 import {
   useAppKit,
@@ -8,7 +8,7 @@ import {
 import { useAccount, useDisconnect, useSwitchChain } from 'wagmi';
 import { Button } from '../ui/Button';
 import { useHinkal } from '../../hooks/useHinkal';
-import { ACTIVE_CHAIN_ID } from '../../lib/wagmi';
+import { BNB_CHAIN_ID } from '../../lib/wagmi';
 
 export function ConnectWallet() {
   const { open } = useAppKit();
@@ -26,11 +26,12 @@ export function ConnectWallet() {
 
   const isConnecting = status === 'connecting' || status === 'reconnecting';
 
-  // Prevents double-taps from firing two pairing requests
   const safeOpen = (options?: Parameters<typeof open>[0]) => {
     if (tapLock.current || isModalOpen || isConnecting) return;
+
     tapLock.current = true;
     open(options);
+
     setTimeout(() => {
       tapLock.current = false;
     }, 1500);
@@ -38,6 +39,7 @@ export function ConnectWallet() {
 
   const tryWalletConnect = async () => {
     if (tapLock.current || isModalOpen || isConnecting || switchingWallet) return;
+
     tapLock.current = true;
     setSwitchingWallet(true);
     setSwitchError(null);
@@ -60,18 +62,20 @@ export function ConnectWallet() {
     }
   };
 
-  const switchToSepolia = async () => {
+  const switchToBnb = async () => {
     if (tapLock.current || isConnecting || switchingNetwork) return;
+
     tapLock.current = true;
     setNetworkError(null);
+
     try {
-      await switchChainAsync({ chainId: ACTIVE_CHAIN_ID });
+      await switchChainAsync({ chainId: BNB_CHAIN_ID });
     } catch (error) {
-      console.error('Could not add or switch to Sepolia:', error);
+      console.error('Could not add or switch to BNB Smart Chain:', error);
       setNetworkError(
         error instanceof Error
           ? error.message
-          : 'Approve adding Sepolia in your wallet, or add the Sepolia network manually.',
+          : 'Approve adding BNB Smart Chain in your wallet, or add the network manually.',
       );
     } finally {
       setTimeout(() => {
@@ -88,19 +92,21 @@ export function ConnectWallet() {
     );
   }
 
-  if (Number(chainId) !== ACTIVE_CHAIN_ID) {
+  if (Number(chainId) !== BNB_CHAIN_ID) {
     return (
       <div className="flex flex-col items-end gap-1">
         <Button
           variant="ghost"
-          onClick={switchToSepolia}
+          onClick={switchToBnb}
           disabled={switchingNetwork || isConnecting}
         >
-          {switchingNetwork ? 'Waiting for wallet…' : 'Add or switch to Sepolia'}
+          {switchingNetwork ? 'Waiting for wallet…' : 'Add or switch to BNB'}
         </Button>
+
         <span className="max-w-[240px] text-right text-xs text-text-muted">
-          Your wallet will ask permission to add Sepolia and switch networks.
+          Your wallet will ask permission to add BNB Smart Chain and switch networks.
         </span>
+
         {networkError && (
           <span className="max-w-[240px] text-right text-xs text-danger" role="alert">
             {networkError}
@@ -120,10 +126,12 @@ export function ConnectWallet() {
         >
           {address.slice(0, 6)}…{address.slice(-4)}
         </Button>
+
         {hinkalStatus === 'initializing' && (
           <span className="text-xs text-text-muted">Preparing…</span>
         )}
       </div>
+
       {requiresWalletConnect && (
         <div className="flex flex-col items-end gap-1">
           <Button
@@ -133,6 +141,7 @@ export function ConnectWallet() {
           >
             {switchingWallet ? 'Switching wallet…' : 'Try WalletConnect instead'}
           </Button>
+
           {switchError && (
             <span className="max-w-[240px] text-right text-xs text-danger" role="alert">
               {switchError}
