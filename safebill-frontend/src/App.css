@@ -33,11 +33,11 @@
   padding: 26px 16px 20px;
   border-right: 1px solid var(--sidebar-line);
   background:
-    radial-gradient(circle at 30% 0%, rgba(33, 209, 159, 0.13), transparent 32%),
+    radial-gradient(circle at 30% 0%, rgba(238, 193, 112, 0.13), transparent 32%),
     var(--sidebar-bg);
   color: var(--sidebar-text);
   scrollbar-width: thin;
-  scrollbar-color: rgba(216, 221, 239, 0.24) transparent;
+  scrollbar-color: rgba(255, 248, 233, 0.3) transparent;
 }
 
 .app-sidebar__top {
@@ -120,7 +120,7 @@
 }
 
 .app-nav__link.is-active {
-  border-color: rgba(33, 209, 159, 0.15);
+  border-color: rgba(238, 193, 112, 0.15);
   background: var(--sidebar-active-bg);
   color: var(--sidebar-active-text);
 }
@@ -160,7 +160,7 @@
   height: 5px;
   border-radius: 50%;
   background: var(--sidebar-accent);
-  box-shadow: 0 0 0 4px rgba(33, 209, 159, 0.1);
+  box-shadow: 0 0 0 4px rgba(238, 193, 112, 0.1);
 }
 
 .app-sidebar__wallet {
@@ -189,7 +189,7 @@
 }
 
 .app-wallet .app-button--primary:hover {
-  background: #7be6d2;
+  background: #eec170;
 }
 
 .app-wallet .app-button--ghost {
@@ -199,7 +199,7 @@
 }
 
 .app-wallet .app-button--ghost:hover {
-  border-color: rgba(33, 209, 159, 0.26);
+  border-color: rgba(238, 193, 112, 0.26);
   background: rgba(255, 255, 255, 0.075);
 }
 
@@ -235,7 +235,7 @@
 }
 
 .app-wallet .text-danger {
-  color: #ffb5a8;
+  color: #ffb09e;
 }
 
 .app-sidebar__home {
@@ -578,10 +578,10 @@
   padding: 17px 18px;
   border-radius: 20px;
   background:
-    radial-gradient(circle at 92% 12%, rgba(33, 209, 159, 0.15), transparent 44%),
+    radial-gradient(circle at 92% 12%, rgba(238, 193, 112, 0.15), transparent 44%),
     var(--feature-bg);
   color: var(--feature-text);
-  box-shadow: 0 20px 45px rgba(17, 32, 51, 0.13);
+  box-shadow: 0 20px 45px rgba(88, 81, 35, 0.13);
 }
 
 .quick-create__title {
@@ -638,10 +638,10 @@
   gap: 17px;
   overflow: hidden;
   padding: 22px 25px;
-  border: 1px solid rgba(33, 209, 159, 0.12);
+  border: 1px solid rgba(238, 193, 112, 0.12);
   border-radius: 24px;
   background:
-    radial-gradient(ellipse at 95% 15%, rgba(33, 209, 159, 0.17), transparent 36%),
+    radial-gradient(ellipse at 95% 15%, rgba(238, 193, 112, 0.17), transparent 36%),
     var(--feature-bg);
   color: var(--feature-text);
   text-decoration: none;
@@ -650,7 +650,7 @@
 
 .app-assistant-banner:hover {
   transform: translateY(-2px);
-  box-shadow: 0 22px 48px rgba(17, 32, 51, 0.2);
+  box-shadow: 0 22px 48px rgba(88, 81, 35, 0.2);
 }
 
 .app-assistant-banner__icon {
@@ -659,9 +659,9 @@
   width: 42px;
   height: 42px;
   flex: 0 0 42px;
-  border: 1px solid rgba(33, 209, 159, 0.22);
+  border: 1px solid rgba(238, 193, 112, 0.22);
   border-radius: 50%;
-  background: rgba(33, 209, 159, 0.08);
+  background: rgba(238, 193, 112, 0.08);
   color: var(--sidebar-accent);
   font-size: 20px;
 }
@@ -982,7 +982,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(9, 20, 30, 0.56);
+  background: rgba(36, 22, 18, 0.56);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   animation: app-page-fade 180ms ease both;
@@ -996,7 +996,7 @@
   border-radius: 24px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 30px 80px rgba(9, 20, 30, 0.3);
+  box-shadow: 0 30px 80px rgba(36, 22, 18, 0.3);
   animation: app-modal-in 240ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 
@@ -1097,7 +1097,7 @@
   .app-drawer__backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(9, 20, 30, 0.56);
+    background: rgba(36, 22, 18, 0.56);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
     animation: app-page-fade 180ms ease both;
@@ -1113,10 +1113,10 @@
     padding: 20px 16px;
     border-right: 1px solid var(--sidebar-line);
     background:
-      radial-gradient(circle at 30% 0%, rgba(33, 209, 159, 0.13), transparent 32%),
+      radial-gradient(circle at 30% 0%, rgba(238, 193, 112, 0.13), transparent 32%),
       var(--sidebar-bg);
     color: var(--sidebar-text);
-    box-shadow: 22px 0 60px rgba(9, 20, 30, 0.32);
+    box-shadow: 22px 0 60px rgba(36, 22, 18, 0.32);
     animation: app-drawer-in 280ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   }
 

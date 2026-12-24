@@ -279,7 +279,7 @@ public sealed class InvoicePdfService(AppDbContext db)
             return value;
         }
 
-        return "#45B69C";
+        return "#EC7357";
     }
 
     private static byte[]? TryDecodeLogo(string? dataUrl)

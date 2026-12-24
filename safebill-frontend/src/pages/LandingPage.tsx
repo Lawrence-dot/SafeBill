@@ -179,7 +179,7 @@ export function LandingPage() {
                       size={54}
                       level="M"
                       bgColor="transparent"
-                      fgColor="#0a2823"
+                      fgColor="#585123"
                     />
                   </span>
                 </div>
@@ -299,11 +299,11 @@ export function LandingPage() {
                   straight to your client.
                 </p>
                 <div className="landing-brand-swatches" aria-hidden="true">
-                  <span style={{ background: '#D8DDEF' }} />
-                  <span style={{ background: '#A0A4B8' }} />
-                  <span style={{ background: '#7293A0' }} />
-                  <span style={{ background: '#45B69C' }} />
-                  <span style={{ background: '#21D19F' }} />
+                  <span style={{ background: '#E1CE7A' }} />
+                  <span style={{ background: '#FBFFB9' }} />
+                  <span style={{ background: '#FDD692' }} />
+                  <span style={{ background: '#F58549' }} />
+                  <span style={{ background: '#754F44' }} />
                   <span className="landing-brand-swatches__label">
                     Your colour, your receipt
                   </span>

@@ -1,18 +1,18 @@
 .connect-page {
   /* Keep app primitives (buttons, inputs) in the landing palette even when
      the stored app theme is dark. The connect route is a marketing surface. */
-  --bg: #d8ddef;
-  --surface: #f8f9fd;
-  --text: #1d2a38;
-  --text-muted: #4f596e;
-  --line: rgba(160, 164, 184, 0.55);
-  --accent: #45b69c;
-  --accent-hover: #21d19f;
-  --accent-ink: #0d5f50;
-  --on-accent: #112e2f;
-  --danger: #a53645;
-  --success: #21d19f;
-  --success-ink: #076a57;
+  --bg: #fffaf0;
+  --surface: #fffdf4;
+  --text: #585123;
+  --text-muted: #766d42;
+  --line: rgba(88, 81, 35, 0.28);
+  --accent: #f58549;
+  --accent-hover: #f2a65a;
+  --accent-ink: #772f1a;
+  --on-accent: #585123;
+  --danger: #772f1a;
+  --success: #eec170;
+  --success-ink: #585123;
 
   position: relative;
   display: flex;
@@ -31,9 +31,9 @@
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(69, 182, 156, 0.6) 0%,
-    rgba(33, 209, 159, 0.17) 42%,
-    rgba(69, 182, 156, 0) 70%
+    rgba(242, 166, 90, 0.8) 0%,
+    rgba(245, 133, 73, 0.12) 42%,
+    rgba(245, 133, 73, 0) 70%
   );
   pointer-events: none;
 }
@@ -45,7 +45,7 @@
   right: -12rem;
   width: min(54vw, 760px);
   aspect-ratio: 1;
-  border: 1px solid rgba(29, 42, 56, 0.1);
+  border: 1px solid rgba(88, 81, 35, 0.1);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -180,13 +180,13 @@
   position: relative;
   overflow: hidden;
   padding: clamp(24px, 3vw, 34px);
-  border: 1px solid rgba(29, 42, 56, 0.17);
+  border: 1px solid rgba(88, 81, 35, 0.17);
   border-radius: 30px;
   background:
-    radial-gradient(ellipse at 95% 0%, rgba(69, 182, 156, 0.2), transparent 40%),
-    #fbfcff;
+    radial-gradient(ellipse at 95% 0%, rgba(238, 193, 112, 0.35), transparent 40%),
+    #fffdf6;
   color: var(--l-ink);
-  box-shadow: 0 35px 85px rgba(29, 42, 56, 0.15);
+  box-shadow: 0 35px 85px rgba(88, 81, 35, 0.15);
 }
 
 .connect-page__panel::before {
@@ -288,10 +288,10 @@
 .connect-page__error {
   margin: 16px 0 0;
   padding: 11px 12px;
-  border: 1px solid rgba(165, 54, 69, 0.28);
+  border: 1px solid rgba(119, 47, 26, 0.28);
   border-radius: 10px;
-  background: rgba(165, 54, 69, 0.055);
-  color: #812f3b;
+  background: rgba(119, 47, 26, 0.055);
+  color: #772f1a;
   font-size: 12px;
   line-height: 1.55;
 }

@@ -55,6 +55,6 @@ createAppKit({
   },
   themeMode: 'light',
   themeVariables: {
-    '--w3m-accent': '#45B69C',
+    '--w3m-accent': '#F58549',
   },
 });

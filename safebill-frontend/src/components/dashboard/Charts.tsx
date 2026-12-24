@@ -122,7 +122,7 @@ export function StatusChart({ invoices }: { invoices: Invoice[] }) {
 
   const segments = [
     { label: 'Paid', count: paid, cls: 'bg-success' },
-    { label: 'Partially paid', count: partial, cls: 'bg-[var(--brand-air-force-blue)]' },
+    { label: 'Partially paid', count: partial, cls: 'bg-[var(--brand-brandy)]' },
     { label: 'Pending', count: pending, cls: 'bg-text-muted' },
     { label: 'Expired', count: expired, cls: 'bg-danger' },
   ].filter((s) => s.count > 0);
@@ -365,7 +365,7 @@ export function CollectedOutstandingChart({ invoices }: { invoices: Invoice[] })
             )}
             {outstandingPct > 0 && (
               <div
-                className="h-full bg-[var(--brand-air-force-blue)]"
+                className="h-full bg-[var(--brand-brandy)]"
                 style={{ width: `${outstandingPct}%` }}
                 title={`Outstanding: ${fmt(outstanding)}`}
               />
@@ -388,7 +388,7 @@ export function CollectedOutstandingChart({ invoices }: { invoices: Invoice[] })
 
             <div>
               <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
-                <span className="h-2 w-2 rounded-sm bg-[var(--brand-air-force-blue)]" />
+                <span className="h-2 w-2 rounded-sm bg-[var(--brand-brandy)]" />
                 Outstanding
               </div>
               <p className="font-mono text-lg tabular">{fmt(outstanding)}</p>

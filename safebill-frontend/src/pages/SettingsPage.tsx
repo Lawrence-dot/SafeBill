@@ -12,7 +12,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 
-const DEFAULT_BORDER = '#45B69C';
+const DEFAULT_BORDER = '#F58549';
 const MAX_LOGO_BYTES = 250_000;
 const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -24,13 +24,11 @@ const ACCEPTED_LOGO_TYPES = [
 ];
 
 const PRESET_COLORS = [
-  '#21D19F',
-  '#45B69C',
-  '#7293A0',
-  '#A0A4B8',
-  '#D8DDEF',
-  '#1D2A38',
-  '#4F596E',
+  '#585123',
+  '#EEC170',
+  '#F2A65A',
+  '#F58549',
+  '#772F1A',
 ];
 
 type SettingsTab = 'business' | 'receipts' | 'preferences' | 'security';
@@ -605,7 +603,7 @@ export function SettingsPage() {
                       error={
                         HEX_REGEX.test(hexInput)
                           ? undefined
-                          : 'Use a 6-digit hex, e.g. #45B69C'
+                          : 'Use a 6-digit hex, e.g. #F58549'
                       }
                     />
                   </div>

@@ -435,7 +435,7 @@ public class AuthService(
                 var trimmed = request.ReceiptBorderColor.Trim();
                 if (!HexColorRegex.IsMatch(trimmed))
                     throw new ValidationException(
-                        "Border color must be a hex value like #45B69C.");
+                        "Border color must be a hex value like #EC7357.");
                 user.ReceiptBorderColor = trimmed.ToUpperInvariant();
             }
         }

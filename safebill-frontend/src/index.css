@@ -21,85 +21,85 @@
 :root,
 :root.light {
   color-scheme: light;
-  --brand-lavender: #d8ddef;
-  --brand-lavender-grey: #a0a4b8;
-  --brand-air-force-blue: #7293a0;
-  --brand-ocean-mist: #45b69c;
-  --brand-mint-leaf: #21d19f;
+  --brand-olive-bark: #585123;
+  --brand-honey-bronze: #eec170;
+  --brand-sandy-brown: #f2a65a;
+  --brand-atomic-tangerine: #f58549;
+  --brand-brandy: #772f1a;
 
-  --bg: var(--brand-lavender);
-  --surface: #f8f9fd;
-  --surface-2: #e6eaf5;
-  --line: rgba(160, 164, 184, 0.55);
-  --line-strong: var(--brand-lavender-grey);
-  --text: #1d2a38;
-  --text-muted: #4f596e;
-  --accent: var(--brand-ocean-mist);
-  --accent-hover: var(--brand-mint-leaf);
-  --accent-ink: #0d5f50;
-  --on-accent: #102e30;
-  --focus: #0d5f50;
-  --danger: #a53645;
-  --success: var(--brand-mint-leaf);
-  --success-ink: #076a57;
-  --warning: #49616f;
-  --feature-bg: #1e2d3e;
-  --feature-text: #f5f7fc;
-  --feature-muted: #b5c2d2;
-  --card-shadow: 0 20px 50px rgba(37, 54, 82, 0.1);
+  --bg: #fffaf0;
+  --surface: #fffdf6;
+  --surface-2: #f9e9c9;
+  --line: rgba(88, 81, 35, 0.28);
+  --line-strong: var(--brand-olive-bark);
+  --text: var(--brand-olive-bark);
+  --text-muted: #766d42;
+  --accent: var(--brand-atomic-tangerine);
+  --accent-hover: var(--brand-sandy-brown);
+  --accent-ink: var(--brand-brandy);
+  --on-accent: var(--brand-olive-bark);
+  --focus: var(--brand-brandy);
+  --danger: var(--brand-brandy);
+  --success: var(--brand-honey-bronze);
+  --success-ink: var(--brand-olive-bark);
+  --warning: var(--brand-brandy);
+  --feature-bg: var(--brand-olive-bark);
+  --feature-text: #fff8e9;
+  --feature-muted: var(--brand-honey-bronze);
+  --card-shadow: 0 20px 50px rgba(88, 81, 35, 0.12);
   --app-glow: radial-gradient(
     ellipse 60% 40% at 86% -6%,
-    rgba(69, 182, 156, 0.24),
+    rgba(242, 166, 90, 0.42),
     transparent 70%
   ),
     radial-gradient(
       ellipse 35% 30% at 8% 5%,
-      rgba(255, 255, 255, 0.38),
+      rgba(238, 193, 112, 0.24),
       transparent 75%
   );
-  --sidebar-bg: #1d2d3e;
-  --sidebar-text: #f4f6fb;
-  --sidebar-muted: #b5c1d3;
-  --sidebar-line: rgba(216, 221, 239, 0.15);
-  --sidebar-active-bg: rgba(69, 182, 156, 0.17);
-  --sidebar-active-text: #a2f0e0;
-  --sidebar-accent: var(--brand-mint-leaf);
+  --sidebar-bg: var(--brand-olive-bark);
+  --sidebar-text: #fff8e9;
+  --sidebar-muted: #eec170;
+  --sidebar-line: rgba(255, 248, 233, 0.18);
+  --sidebar-active-bg: rgba(245, 133, 73, 0.22);
+  --sidebar-active-text: #f2a65a;
+  --sidebar-accent: var(--brand-honey-bronze);
 }
 
 :root.dark {
   color-scheme: dark;
-  --bg: #0f1b27;
-  --surface: #172735;
-  --surface-2: #203446;
-  --line: rgba(160, 164, 184, 0.28);
-  --line-strong: rgba(160, 164, 184, 0.52);
-  --text: #f2f5fb;
-  --text-muted: #adb9cb;
-  --accent: #45b69c;
-  --accent-hover: #21d19f;
-  --accent-ink: #78e4cf;
-  --on-accent: #0d2524;
-  --focus: #78e4cf;
-  --danger: #ff9ca8;
-  --success: #21d19f;
-  --success-ink: #5ae6c6;
-  --warning: #89a9b6;
-  --feature-bg: #1a2c3d;
-  --feature-text: #f2f5fb;
-  --feature-muted: #aebacd;
-  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  --bg: #211d12;
+  --surface: #302a19;
+  --surface-2: #403821;
+  --line: rgba(238, 193, 112, 0.24);
+  --line-strong: rgba(238, 193, 112, 0.44);
+  --text: #fff3d4;
+  --text-muted: #d9c99c;
+  --accent: var(--brand-atomic-tangerine);
+  --accent-hover: var(--brand-sandy-brown);
+  --accent-ink: #ffc09a;
+  --on-accent: #211d12;
+  --focus: var(--brand-honey-bronze);
+  --danger: #ffad87;
+  --success: var(--brand-honey-bronze);
+  --success-ink: #f0d99b;
+  --warning: #dfc995;
+  --feature-bg: #302819;
+  --feature-text: #fff3d4;
+  --feature-muted: #eec170;
+  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
   --app-glow: radial-gradient(
     ellipse 60% 40% at 86% -6%,
-    rgba(69, 182, 156, 0.17),
+    rgba(245, 133, 73, 0.16),
     transparent 70%
   );
-  --sidebar-bg: #09141e;
-  --sidebar-text: #f2f5fb;
-  --sidebar-muted: #a8b5c8;
-  --sidebar-line: rgba(216, 221, 239, 0.12);
-  --sidebar-active-bg: rgba(69, 182, 156, 0.16);
-  --sidebar-active-text: #98ebdc;
-  --sidebar-accent: #21d19f;
+  --sidebar-bg: #19160e;
+  --sidebar-text: #fff3d4;
+  --sidebar-muted: #d9c99c;
+  --sidebar-line: rgba(255, 243, 212, 0.12);
+  --sidebar-active-bg: rgba(245, 133, 73, 0.18);
+  --sidebar-active-text: #f2a65a;
+  --sidebar-accent: var(--brand-honey-bronze);
 }
 
 html, body, #root {

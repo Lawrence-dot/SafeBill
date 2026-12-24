@@ -22,7 +22,7 @@ export function BrandMark({ className }: IconProps) {
       <path
         d="m11.7 21.7 6 6L29 14.5"
         fill="none"
-        stroke="var(--brand-mark-check, #f7f5eb)"
+        stroke="var(--brand-mark-check, #fff8e9)"
         strokeWidth="3.2"
         strokeLinecap="round"
         strokeLinejoin="round"

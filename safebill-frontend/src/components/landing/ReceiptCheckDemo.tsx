@@ -19,7 +19,7 @@ export function ReceiptCheckDemo() {
         <p className="check-demo__desc">
           Every SafeBill receipt carries a SHA-256 fingerprint of its core
           facts. Open the verification link and we recompute it in your browser
-          — so a changed amount or address does not get a green badge.
+          — so a changed amount or address does not get a clean badge.
         </p>
 
         <ul className="check-demo__facts">
