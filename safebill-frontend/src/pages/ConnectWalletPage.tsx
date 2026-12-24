@@ -19,8 +19,8 @@ const POINTS = [
   },
   {
     number: '02',
-    title: 'A signature, not a transaction.',
-    copy: 'Opening the dashboard asks for one free message signature. It costs no gas and moves no funds.',
+    title: 'Two signatures, no transaction.',
+    copy: 'On your first visit you sign two free messages: one unlocks your private balance and one signs you in. Neither costs gas or moves funds.',
   },
   {
     number: '03',

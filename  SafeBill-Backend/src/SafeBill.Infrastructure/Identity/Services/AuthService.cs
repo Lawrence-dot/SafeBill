@@ -582,6 +582,7 @@ public class AuthService(
             ReceiptBorderColor = user.ReceiptBorderColor,
             ReceiptLogoDataUrl = user.ReceiptLogoDataUrl,
             BusinessName = user.BusinessName,
+            WalletAddress = user.WalletAddress,
         };
     }
 

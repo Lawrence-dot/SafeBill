@@ -13,6 +13,7 @@ export interface Profile {
   location?: string | null;
   primaryGoal?: string | null;
   onboarded?: boolean;
+  walletAddress?: string | null;
   createdAt?: string;
 }
 

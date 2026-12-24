@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { useProfile, useUpdateProfile } from '../hooks/useProfile';
 import { useTheme } from '../hooks/useTheme';
 import { loadSettings, saveSettings, type AppSettings } from '../lib/settings';
-import { clearWalletSession } from '../lib/walletAuth';
+import { clearWalletSession, logoutWalletSession } from '../lib/walletAuth';
 import { transactionsApi } from '../api/transactions';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -364,11 +364,12 @@ export function SettingsPage() {
       .finally(() => setPinStatusLoading(false));
   }
 
-  function handleSignOut() {
+  async function handleSignOut() {
     if (!window.confirm('Sign out? You will need to reconnect your wallet.')) {
       return;
     }
 
+    await logoutWalletSession();
     clearWalletSession();
     disconnect();
     window.location.href = '/';

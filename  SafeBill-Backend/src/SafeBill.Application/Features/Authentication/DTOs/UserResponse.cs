@@ -15,4 +15,5 @@ public record UserResponse
     public string? ReceiptBorderColor { get; init; }
     public string? ReceiptLogoDataUrl { get; init; }
     public string? BusinessName { get; init; }
+    public string? WalletAddress { get; init; }
 }
