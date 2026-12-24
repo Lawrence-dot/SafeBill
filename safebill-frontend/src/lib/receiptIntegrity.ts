@@ -23,6 +23,10 @@ export interface ReceiptIntegrityResult {
  *
  * C# formats each decimal with "F2", nullable values with the literal "null",
  * and DateTimeOffset with "O" (seven fractional digits plus an offset).
+ *
+ * The API returns `kind` in lowercase for display, but the backend hashes the
+ * enum value before mapping it (`Payment`, `Settlement`). Preserve that casing
+ * here — it is part of the canonical input.
  */
 export function buildReceiptHashInput(
   receipt: Receipt,
@@ -36,7 +40,7 @@ export function buildReceiptHashInput(
 
   return [
     receipt.receiptNumber,
-    receipt.kind.toLowerCase(),
+    csharpEnumName(receipt.kind),
     lowercaseGuid(receipt.paymentEventId) ?? '',
     lowercaseGuid(receipt.invoiceId),
     decimal(receipt.amount),
@@ -52,6 +56,10 @@ export function buildReceiptHashInput(
     receipt.clientName,
     receipt.borderColor ?? '',
   ].join('|');
+}
+
+function csharpEnumName(kind: string): string {
+  return `${kind.charAt(0).toUpperCase()}${kind.slice(1).toLowerCase()}`;
 }
 
 export async function verifyReceiptIntegrity(

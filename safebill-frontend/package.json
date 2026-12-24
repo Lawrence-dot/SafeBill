@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:receipt-fingerprint": "node --experimental-strip-types scripts/verify-receipt-fingerprint.mjs"
   },
   "dependencies": {
     "@hinkal/common": "^0.4.1",
@@ -27,8 +28,8 @@
     "viem": "^2.58.14",
     "wagmi": "2.19.5",
     "zod": "^4.6.7",
-     "@wagmi/connectors": "6.2.0",
-     "@wagmi/core": "2.22.1"
+    "@wagmi/connectors": "6.2.0",
+    "@wagmi/core": "2.22.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
