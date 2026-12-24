@@ -810,6 +810,10 @@
   box-shadow: 0 0 0 4px rgba(245, 133, 73, 0.1);
 }
 
+.ledger__ticket-wrap {
+  min-width: 0;
+}
+
 .ledger__ticket {
   position: relative;
   overflow: hidden;

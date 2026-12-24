@@ -65,11 +65,13 @@ export function InvoiceViewToggle() {
         </ul>
       </div>
 
-      <div
-        className={`ledger__ticket landing-delay-1 ${isPublic ? 'is-public' : ''}`}
-        data-reveal
-        aria-live="polite"
-      >
+      {/* Keep the reveal target stable: switching views rewrites the ticket's
+          class list, which must not remove the class added by the observer. */}
+      <div className="ledger__ticket-wrap landing-delay-1" data-reveal>
+        <div
+          className={`ledger__ticket ${isPublic ? 'is-public' : ''}`}
+          aria-live="polite"
+        >
         <div className="ledger__ticket-top">
           <span className="ledger__ticket-number">Invoice #04</span>
           <span className="ledger__status">
@@ -108,6 +110,7 @@ export function InvoiceViewToggle() {
               ? 'A transfer to a shielded vault. No client list attached.'
               : 'This is the record only you can unfold.'}
           </span>
+        </div>
         </div>
       </div>
     </div>
