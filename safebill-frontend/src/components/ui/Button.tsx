@@ -8,9 +8,9 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const styles: Record<Variant, string> = {
-  primary: 'bg-accent text-bg hover:bg-accent-hover',
-  ghost: 'bg-transparent text-text hover:bg-surface-2',
-  danger: 'bg-transparent text-danger hover:bg-surface-2',
+  primary: 'app-button--primary',
+  ghost: 'app-button--ghost',
+  danger: 'app-button--danger',
 };
 
 export const Button = forwardRef<HTMLButtonElement, Props>(
@@ -18,13 +18,12 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-medium
-        transition-colors duration-150 cursor-pointer
-        disabled:opacity-40 disabled:cursor-not-allowed
-        ${styles[variant]} ${className}`}
+      aria-busy={loading || undefined}
+      className={`app-button ${styles[variant]} ${className}`}
       {...rest}
     >
-      {loading ? 'Sending…' : children}
+      {loading && <span className="app-button__spinner" aria-hidden="true" />}
+      {children}
     </button>
   )
 );

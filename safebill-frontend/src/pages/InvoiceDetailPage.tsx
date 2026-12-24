@@ -215,10 +215,11 @@ export function InvoiceDetailPage() {
 
   return (
     <div className="max-w-5xl">
-      <div className="sticky top-14 z-10 mb-4 bg-bg pb-6 pt-4 lg:top-0 lg:pt-8">
+      <div className="mb-4">
+        <p className="app-kicker">Billing / invoice</p>
         <Link
           to="/app/invoices"
-          className="mb-4 inline-block text-sm text-text-muted hover:text-text"
+          className="mb-4 mt-2 inline-block text-sm text-text-muted hover:text-text"
         >
           ← All invoices
         </Link>
@@ -248,12 +249,12 @@ export function InvoiceDetailPage() {
       <div
         role="group"
         aria-label="Invoice view"
-        className="mb-6 inline-flex rounded-sm bg-surface p-1"
+        className="mb-6 inline-flex rounded-full border border-line bg-surface p-1"
       >
         <button
           onClick={() => setView('private')}
           aria-pressed={!isPublic}
-          className={`cursor-pointer rounded-sm px-4 py-2 text-sm transition-colors duration-150 ${
+          className={`cursor-pointer rounded-full px-4 py-2 text-sm transition-colors duration-150 ${
             !isPublic
               ? 'bg-accent text-bg'
               : 'text-text-muted hover:text-text'
@@ -265,7 +266,7 @@ export function InvoiceDetailPage() {
         <button
           onClick={() => setView('public')}
           aria-pressed={isPublic}
-          className={`cursor-pointer rounded-sm px-4 py-2 text-sm transition-colors duration-150 ${
+          className={`cursor-pointer rounded-full px-4 py-2 text-sm transition-colors duration-150 ${
             isPublic
               ? 'bg-accent text-bg'
               : 'text-text-muted hover:text-text'
@@ -696,7 +697,13 @@ function PaymentRow({
   invoice: Invoice;
   generatingFor: string | null;
   setGeneratingFor: (id: string | null) => void;
-  generateMutation: ReturnType<typeof useMutation<Receipt, Error, any>>;
+  generateMutation: ReturnType<
+    typeof useMutation<
+      Receipt,
+      Error,
+      { paymentEventId: string; notes: string | null }
+    >
+  >;
 }) {
   const { data: receipt, isLoading } = useQuery<Receipt | null>({
     queryKey: ['receipt', payment.receiptId ?? 'none', payment.id],

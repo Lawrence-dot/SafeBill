@@ -25,24 +25,27 @@ export function Modal({ open, onClose, title, children }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4"
+      className="app-modal-backdrop"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-md bg-surface p-6 shadow-lg"
+        className="app-modal-panel"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
+        aria-label={title}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-medium">{title}</h2>
+          <h2 className="app-modal-title">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="text-text-muted hover:text-text cursor-pointer"
+            className="app-modal-close"
           >
-            ✕
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
         {children}

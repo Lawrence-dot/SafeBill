@@ -6,16 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="SafeBill helps freelancers create private invoices and payment receipts."
+      content="SafeBill helps independent businesses send private payment links, issue branded receipts, and verify every receipt in the browser."
     />
-    <meta name="theme-color" content="#101114" />
+    <meta name="theme-color" content="#d8ddef" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="SafeBill — Private Invoicing" />
+    <meta property="og:title" content="SafeBill — Private invoicing. Receipts you can check." />
     <meta
       property="og:description"
-      content="Private invoices and payment receipts for freelancers."
+      content="Get paid privately, issue receipts that look like your business, and let clients verify them in seconds."
     />
-    <title>SafeBill — Private Invoicing</title>
+    <meta property="og:image" content="/safebill.png" />
+    <title>SafeBill — Private invoicing. Receipts you can check.</title>
   </head>
   <body>
     <div id="root"></div>
@@ -27,7 +28,7 @@
       var stored = localStorage.getItem('safebill_theme');
       var theme = stored === 'light' || stored === 'dark'
         ? stored
-        : (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        : 'light';
       document.documentElement.classList.add(theme);
     } catch (e) {}
   })();

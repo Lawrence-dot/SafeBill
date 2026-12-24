@@ -105,10 +105,11 @@ export function InvoicesPage() {
 
   return (
     <div className="w-full max-w-6xl">
-      <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-6 mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight">Invoices</h1>
-          <p className="mt-2 text-sm text-text-muted">
+          <p className="app-kicker">Billing / history</p>
+          <h1 className="mt-2 text-2xl font-medium tracking-tight">Invoices</h1>
+          <p className="app-page-subtitle">
             Every invoice you have created.
           </p>
         </div>
@@ -130,10 +131,10 @@ export function InvoicesPage() {
 
       <Card>
         <div className="mb-6 flex flex-col gap-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div
               role="tablist"
-              className="flex w-full min-w-0 overflow-x-auto rounded-sm bg-bg p-1 md:w-auto"
+              className="flex w-full min-w-0 shrink-0 gap-1 overflow-x-auto rounded-pill bg-bg p-1 xl:w-auto"
             >
               {filterOptions.map((f) => (
                 <button
@@ -141,7 +142,7 @@ export function InvoicesPage() {
                   role="tab"
                   aria-selected={filter === f}
                   onClick={() => setFilter(f)}
-                  className={`min-h-11 flex-1 whitespace-nowrap rounded-sm px-3 sm:px-4 py-2 text-sm transition-colors duration-150 cursor-pointer md:flex-none
+                  className={`min-h-11 flex-1 whitespace-nowrap rounded-pill px-3 sm:px-4 py-2 text-sm transition-colors duration-150 cursor-pointer xl:flex-none
                     ${
                       filter === f
                         ? 'bg-surface-2 text-text'
@@ -165,8 +166,8 @@ export function InvoicesPage() {
               placeholder="Search by client or invoice id"
               aria-label="Search invoices"
               className="min-h-11 w-full rounded-sm border border-line bg-bg px-3 py-2 text-base sm:text-sm
-                         text-text placeholder:text-text-muted md:w-72
-                         focus:border-accent focus:outline-none"
+                         text-text placeholder:text-text-muted
+                         focus:border-accent focus:outline-none xl:w-72"
             />
           </div>
 

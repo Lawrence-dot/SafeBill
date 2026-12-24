@@ -7,7 +7,9 @@ interface Props {
 
 export function Card({ children, className = '' }: Props) {
   return (
-    <div className={`rounded-md bg-surface p-6 ${className}`}>
+    <div
+      className={`app-card rounded-[20px] border border-line bg-surface p-6 ${className}`}
+    >
       {children}
     </div>
   );

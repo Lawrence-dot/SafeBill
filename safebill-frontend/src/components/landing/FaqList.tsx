@@ -1,55 +1,49 @@
 const faqs = [
   {
     q: 'Do my clients need a SafeBill account?',
-    a: 'No. They open the payment link and connect any wallet they already use. They never see the SafeBill interface.',
+    a: 'No. They open the payment link and connect a wallet they already use. They never need to create a SafeBill account, and they cannot see your other invoices, balance, or history.',
   },
   {
-    q: 'What does the client see on their side?',
-    a: 'A payment page with your invoice amount in the currency you chose. They do not see your other invoices, your balance, or your history.',
+    q: 'What does the public ledger see?',
+    a: 'A transfer into a shielded Hinkal vault. It does not attach your full client list, your rates, or the rest of your income to that payment. Inside SafeBill, you still see the client, amount, memo, and payment date.',
   },
   {
-    q: 'How does an accountant verify income?',
-    a: 'You generate a read-only viewing key scoped to specific invoices or a date range. The accountant can verify those payments on chain. They cannot spend, and they cannot see anything outside the scope.',
+    q: 'Which networks does SafeBill support?',
+    a: 'SafeBill supports USDT on BNB Chain and USDC on Arc Testnet. Pick the currency when you create the invoice and SafeBill uses its matching network.',
+  },
+  {
+    q: 'What does receipt verification actually check?',
+    a: 'Each receipt is fingerprinted with SHA-256 over its core fields: receipt number and type, issuer and client names, amounts, currency, payment date, payment address, transaction references, and border colour. The verification page recomputes that fingerprint in your browser and compares it with the one stored with the receipt. A match means those fields agree. It is not a wallet signature or an on-chain attestation, and notes, logo, memo, and timestamps are not included.',
+  },
+  {
+    q: 'Can I customise my receipts?',
+    a: 'Yes. Add your logo, choose a receipt accent colour, and write the issuer name and note you want. New receipts use the style saved in Settings. You can print a receipt, download it as a PDF, or email it to your client.',
   },
   {
     q: 'What happens if I lose my wallet?',
-    a: 'Your private balance and viewing keys are derived from your wallet. Losing the wallet means losing access. This is the same trade-off as any self-custody system.',
+    a: 'Access to your SafeBill account and private balance is tied to your wallet. Losing access to that wallet means losing access to those funds. This is the same trade-off as any self-custody system, so keep your wallet recovery details safe.',
   },
   {
-    q: 'Which chain does SafeBill use?',
-    a: 'BNB Chain. Payments settle in USDC or USDT into a Hinkal vault on BNB Chain mainnet.',
-  },
-  {
-    q: 'What if I want to unshield?',
+    q: 'How do I get funds out of my private balance?',
     a: 'You can withdraw from your private balance to a public address when you need to convert or spend. The withdrawal is a normal on-chain transaction from the Hinkal contract.',
   },
 ];
 
 export function FaqList() {
   return (
-    <div className="max-w-2xl">
-      <h2 className="text-2xl font-medium tracking-tight">Questions</h2>
-
-      <div className="mt-10 flex flex-col">
-        {faqs.map((f) => (
-          <details key={f.q} className="group py-6">
-            <summary
-              className="flex cursor-pointer list-none items-baseline justify-between gap-4
-                         text-base font-medium
-                         [&::-webkit-details-marker]:hidden"
-            >
-              <span>{f.q}</span>
-              <span
-                aria-hidden
-                className="text-text-muted transition-transform duration-200 group-open:rotate-45"
-              >
-                +
-              </span>
-            </summary>
-            <p className="mt-4 text-sm leading-relaxed text-text-muted">{f.a}</p>
-          </details>
-        ))}
-      </div>
+    <div className="faq-list" data-reveal>
+      {faqs.map((faq, index) => (
+        <details key={faq.q} className="faq-item" name="landing-faq">
+          <summary>
+            <span className="faq-item__number">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span className="faq-item__question">{faq.q}</span>
+            <span className="faq-item__plus" aria-hidden="true" />
+          </summary>
+          <p className="faq-item__answer">{faq.a}</p>
+        </details>
+      ))}
     </div>
   );
 }

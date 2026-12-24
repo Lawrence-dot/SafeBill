@@ -192,12 +192,13 @@ export function TransactionHistoryPage() {
   const transactions = data?.transactions ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 py-6">
+    <div className="w-full max-w-7xl space-y-6">
       <header>
+        <p className="app-kicker">Money / ledger</p>
         <h1 className="text-2xl font-semibold tracking-tight">
           Transaction history
         </h1>
-        <p className="mt-2 text-sm text-text-muted">
+        <p className="app-page-subtitle">
           Track payments received and withdrawals from your private balance.
         </p>
       </header>

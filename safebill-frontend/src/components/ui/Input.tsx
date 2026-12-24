@@ -8,16 +8,13 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
 export const Input = forwardRef<HTMLInputElement, Props>(
   ({ label, error, id, className = '', ...rest }, ref) => (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm text-text-muted">
+      <label htmlFor={id} className="app-field-label">
         {label}
       </label>
       <input
         ref={ref}
         id={id}
-        className={`min-h-11 rounded-sm bg-surface border border-line px-3 py-2
-          text-text placeholder:text-text-muted
-          focus:border-accent focus:outline-none
-          ${error ? 'border-danger' : ''} ${className}`}
+        className={`app-input ${error ? 'is-invalid' : ''} ${className}`}
         aria-invalid={!!error}
         {...rest}
       />

@@ -1,0 +1,203 @@
+.receipt-check {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 20px 22px;
+}
+
+.receipt-check[data-status='verified'] {
+  border-color: color-mix(in srgb, var(--success) 42%, var(--line));
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+
+.receipt-check[data-status='mismatch'],
+.receipt-check[data-status='error'] {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}
+
+.receipt-check[data-status='missing'] {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+
+.receipt-check__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.receipt-check__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.receipt-check__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.receipt-check__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.receipt-check[data-status='verified'] .receipt-check__icon {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.receipt-check[data-status='mismatch'] .receipt-check__icon,
+.receipt-check[data-status='error'] .receipt-check__icon {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.receipt-check__icon--spinner {
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  animation: receipt-check-spin 0.8s linear infinite;
+}
+
+@keyframes receipt-check-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.receipt-check__eyebrow {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.receipt-check__title {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.receipt-check__copy {
+  margin: 6px 0 0;
+  max-width: 62ch;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.receipt-check__meta {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10.5px;
+}
+
+.receipt-check__retry {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.receipt-check__details {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.receipt-check__details summary {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.receipt-check__detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.receipt-check__detail-grid h3 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.receipt-check__detail-grid p {
+  margin: 0;
+}
+
+.receipt-check__digests {
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+}
+
+.receipt-check__digests > div + div {
+  margin-top: 10px;
+}
+
+.receipt-check__digests dt {
+  margin-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.receipt-check__digests dd {
+  margin: 0;
+  color: var(--text);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.receipt-check__fine-print {
+  margin: 12px 0 0;
+  font-size: 11px;
+}
+
+@media (max-width: 560px) {
+  .receipt-check {
+    padding: 16px;
+  }
+
+  .receipt-check__detail-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-check__icon--spinner {
+    animation: none;
+  }
+}

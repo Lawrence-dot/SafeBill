@@ -47,10 +47,11 @@ export function ReceiptsPage() {
 
   return (
     <div className="w-full max-w-6xl">
-      <header className="sticky top-14 lg:top-0 z-10 bg-bg pt-4 lg:pt-8 pb-4 sm:pb-6 mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight">Receipts</h1>
-          <p className="mt-2 text-sm text-text-muted">
+          <p className="app-kicker">Documents / archive</p>
+          <h1 className="mt-2 text-2xl font-medium tracking-tight">Receipts</h1>
+          <p className="app-page-subtitle">
             Stored proof of each payment received.
           </p>
         </div>

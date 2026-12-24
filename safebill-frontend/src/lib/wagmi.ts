@@ -53,8 +53,8 @@ createAppKit({
     email: false,
     socials: false,
   },
-  themeMode: 'dark',
+  themeMode: 'light',
   themeVariables: {
-    '--w3m-accent': '#F0B90B',
+    '--w3m-accent': '#45B69C',
   },
 });

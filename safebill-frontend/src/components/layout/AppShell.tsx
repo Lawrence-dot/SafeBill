@@ -1,156 +1,198 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useState, type ComponentType } from 'react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { ConnectWallet } from '../wallet/ConnectWallet';
+import { ArrowUpRight, BrandMark, ReceiptIcon } from '../landing/LandingIcons';
+import {
+  CloseIcon,
+  GridIcon,
+  InvoiceIcon,
+  MenuIcon,
+  SettingsIcon,
+  SparkIcon,
+  TransactionsIcon,
+} from './AppIcons';
 
-const nav = [
-  { to: '/app', label: 'Dashboard', end: true },
-  { to: '/app/payments', label: 'Transactions' },
-  { to: '/app/assistant', label: 'Assistant' },
-  { to: '/app/invoices', label: 'Invoices' },
-  { to: '/app/receipts', label: 'Receipts' },
-  { to: '/app/settings', label: 'Settings' },
+interface NavItem {
+  to: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  end?: boolean;
+}
 
+const nav: NavItem[] = [
+  { to: '/app', label: 'Dashboard', icon: GridIcon, end: true },
+  { to: '/app/invoices', label: 'Invoices', icon: InvoiceIcon },
+  { to: '/app/receipts', label: 'Receipts', icon: ReceiptIcon },
+  { to: '/app/payments', label: 'Transactions', icon: TransactionsIcon },
+  { to: '/app/assistant', label: 'Assistant', icon: SparkIcon },
+  { to: '/app/settings', label: 'Settings', icon: SettingsIcon },
 ];
 
-function Brand() {
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <div className="px-2">
-      <Link to="/app" className="font-medium tracking-tight">
-        SafeBill
-      </Link>
-      <span className="ml-2 text-xs text-text-muted">private invoicing</span>
-    </div>
+    <Link
+      to="/app"
+      className="app-brand"
+      aria-label="SafeBill dashboard"
+      onClick={onNavigate}
+    >
+      <BrandMark className="app-brand__mark" />
+      <span className="app-brand__text">
+        <strong>SafeBill</strong>
+        <small>private invoicing</small>
+      </span>
+    </Link>
   );
 }
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav className="flex flex-col gap-1">
-      {nav.map((n) => (
-        <NavLink
-          key={n.to}
-          to={n.to}
-          end={n.end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            `flex min-h-11 items-center rounded-sm px-3 py-2 text-sm transition-colors duration-150
-             ${isActive
-               ? 'bg-surface text-text'
-               : 'text-text-muted hover:bg-surface hover:text-text'}`
-          }
-        >
-          {n.label}
-        </NavLink>
-      ))}
+    <nav className="app-nav" aria-label="Primary navigation">
+      {nav.map((item) => {
+        const Icon = item.icon;
+
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `app-nav__link ${isActive ? 'is-active' : ''}`
+            }
+          >
+            <Icon className="app-nav__icon" />
+            <span>{item.label}</span>
+          </NavLink>
+        );
+      })}
     </nav>
+  );
+}
+
+function WalletPanel() {
+  return (
+    <div className="app-sidebar__wallet">
+      <p className="app-sidebar__eyebrow">Wallet</p>
+      <div className="app-wallet">
+        <ConnectWallet />
+      </div>
+    </div>
   );
 }
 
 export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const location = useLocation();
 
-  // Close the mobile drawer on route change
-  useEffect(() => {
-    setDrawerOpen(false);
-  }, [location.pathname]);
-
-  // Lock body scroll while the drawer is open
+  // Lock body scroll while the drawer is open.
   useEffect(() => {
     if (!drawerOpen) return;
+
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = '';
     };
   }, [drawerOpen]);
 
-  // Escape closes the drawer
+  // Escape closes the drawer.
   useEffect(() => {
     if (!drawerOpen) return;
+
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawerOpen(false);
     };
+
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [drawerOpen]);
 
   return (
-    <div className="min-h-dvh bg-bg">
-      {/* Mobile top bar */}
-      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-bg px-4 lg:hidden">
+    <div className="app-shell">
+      <header className="app-mobilebar">
         <button
           type="button"
-          aria-label="Open menu"
+          aria-label="Open navigation"
           onClick={() => setDrawerOpen(true)}
-          className="flex h-11 w-11 items-center justify-center rounded-sm text-text hover:bg-surface cursor-pointer"
+          className="app-icon-button"
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-            <path
-              d="M3 5h14M3 10h14M3 15h14"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
+          <MenuIcon className="app-icon" />
         </button>
-        <Link to="/app" className="font-medium tracking-tight">
-          SafeBill
-        </Link>
-      </div>
 
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-[220px] overflow-y-auto border-r border-line px-4 py-6 lg:block">
-        <div className="mb-8">
+        <Brand />
+
+        <Link to="/app/invoices/new" className="app-mobilebar__cta">
+          New invoice
+        </Link>
+      </header>
+
+      <aside className="app-sidebar">
+        <div className="app-sidebar__top">
           <Brand />
         </div>
+
+        <p className="app-sidebar__eyebrow">Workspace</p>
         <NavLinks />
-        <div className="mt-8 border-t border-line pt-6 px-2">
-          <ConnectWallet />
+
+        <div className="app-sidebar__bottom">
+          <div className="app-sidebar__signal">
+            <span className="app-sidebar__signal-dot" aria-hidden="true" />
+            Private by default
+          </div>
+
+          <WalletPanel />
+
+          <Link to="/" className="app-sidebar__home">
+            Back to website
+            <ArrowUpRight className="app-sidebar__home-icon" />
+          </Link>
         </div>
       </aside>
 
-      {/* Mobile drawer */}
       {drawerOpen && (
-        <>
+        <div className="app-drawer">
           <div
-            className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+            className="app-drawer__backdrop"
             onClick={() => setDrawerOpen(false)}
-            aria-hidden
+            aria-hidden="true"
           />
+
           <aside
-            className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto border-r border-line bg-bg px-4 py-6 lg:hidden"
+            className="app-drawer__panel"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
           >
-            <div className="mb-8 flex items-start justify-between">
-              <Brand />
+            <div className="app-drawer__top">
+              <Brand onNavigate={() => setDrawerOpen(false)} />
               <button
                 type="button"
-                aria-label="Close menu"
+                aria-label="Close navigation"
                 onClick={() => setDrawerOpen(false)}
-                className="flex h-11 w-11 items-center justify-center rounded-sm text-text-muted hover:bg-surface hover:text-text cursor-pointer"
+                className="app-icon-button app-icon-button--drawer"
               >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-                  <path
-                    d="M5 5l10 10M15 5L5 15"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <CloseIcon className="app-icon" />
               </button>
             </div>
+
+            <p className="app-sidebar__eyebrow">Workspace</p>
             <NavLinks onNavigate={() => setDrawerOpen(false)} />
-            <div className="mt-8 border-t border-line pt-6 px-2">
-              <ConnectWallet />
+
+            <div className="app-sidebar__bottom">
+              <WalletPanel />
+              <Link
+                to="/"
+                className="app-sidebar__home"
+                onClick={() => setDrawerOpen(false)}
+              >
+                Back to website
+                <ArrowUpRight className="app-sidebar__home-icon" />
+              </Link>
             </div>
           </aside>
-        </>
+        </div>
       )}
 
-      {/* Main content */}
-      <main className="px-4 pb-8 lg:ml-[220px] lg:px-8">
+      <main className="app-main">
         <Outlet />
       </main>
     </div>

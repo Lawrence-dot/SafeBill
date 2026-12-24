@@ -12,7 +12,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 
-const DEFAULT_BORDER = '#F0B90B';
+const DEFAULT_BORDER = '#45B69C';
 const MAX_LOGO_BYTES = 250_000;
 const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -24,14 +24,13 @@ const ACCEPTED_LOGO_TYPES = [
 ];
 
 const PRESET_COLORS = [
-  '#F0B90B',
-  '#0ECB81',
-  '#3B82F6',
-  '#8B5CF6',
-  '#EC4899',
-  '#FF5C6C',
-  '#262930',
-  '#0B0E11',
+  '#21D19F',
+  '#45B69C',
+  '#7293A0',
+  '#A0A4B8',
+  '#D8DDEF',
+  '#1D2A38',
+  '#4F596E',
 ];
 
 type SettingsTab = 'business' | 'receipts' | 'preferences' | 'security';
@@ -391,15 +390,15 @@ export function SettingsPage() {
     'Your business name';
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-5 overflow-x-hidden px-3 pb-10 sm:space-y-6 sm:px-5 lg:px-6">
-      <header className="pt-4 sm:pt-6 lg:pt-8">
-        <p className="text-xs font-medium uppercase tracking-widest text-accent">
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-5 overflow-x-hidden pb-6 sm:space-y-6">
+      <header className="pt-1 sm:pt-2">
+        <p className="app-kicker">
           Account configuration
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
           Settings
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-text-muted">
+        <p className="app-page-subtitle max-w-2xl">
           Manage your business identity, receipts, preferences and account security.
         </p>
       </header>
@@ -606,7 +605,7 @@ export function SettingsPage() {
                       error={
                         HEX_REGEX.test(hexInput)
                           ? undefined
-                          : 'Use a 6-digit hex, e.g. #F0B90B'
+                          : 'Use a 6-digit hex, e.g. #45B69C'
                       }
                     />
                   </div>

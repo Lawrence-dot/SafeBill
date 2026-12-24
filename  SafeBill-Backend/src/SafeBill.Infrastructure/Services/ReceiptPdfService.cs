@@ -8,13 +8,13 @@ namespace SafeBill.Infrastructure.Receipts.Services;
 
 public class ReceiptPdfService
 {
-    private const string MutedColor = "#8B9199";
-    private const string TextColor = "#0B0E11";
-    private const string LineColor = "#D0D5DD";
-    private const string SuccessColor = "#059669";
-    private const string WarningColor = "#B45309";
-    private const string WarningTint = "#FEF3C7";
-    private const string TrackColor = "#E5E7EB";
+    private const string MutedColor = "#566175";
+    private const string TextColor = "#1D2A38";
+    private const string LineColor = "#CCD2E2";
+    private const string SuccessColor = "#076A57";
+    private const string WarningColor = "#49616F";
+    private const string WarningTint = "#EEF1F8";
+    private const string TrackColor = "#D8DDEF";
 
     // QuestPDF 2026.9+ no longer uses system fonts, so only bundled fonts are safe.
     // Swap this for a mono font family once you deploy a font file with the app.
@@ -23,7 +23,7 @@ public class ReceiptPdfService
     public byte[] Generate(ReceiptResponse r)
     {
         var borderColor = string.IsNullOrWhiteSpace(r.BorderColor)
-            ? "#2A2E36"
+            ? "#45B69C"
             : r.BorderColor;
 
         var isSettlement = string.Equals(r.Kind, "settlement", StringComparison.OrdinalIgnoreCase);
@@ -195,7 +195,7 @@ public class ReceiptPdfService
         // Single transaction (payment receipt)
         if (!isSettlement && !string.IsNullOrWhiteSpace(r.TxHash))
         {
-            col.Item().PaddingTop(12).Padding(10).Background("#F5F5F5").Column(c =>
+            col.Item().PaddingTop(12).Padding(10).Background("#F3F5FB").Column(c =>
             {
                 c.Item().Text("Transaction")
                     .FontSize(8).FontColor(MutedColor);
@@ -211,7 +211,7 @@ public class ReceiptPdfService
             var hashes = TryParseTxHashes(r.PaymentTxHashes);
             if (hashes.Count == 0) return;
 
-            col.Item().PaddingTop(12).Padding(10).Background("#F5F5F5").Column(c =>
+            col.Item().PaddingTop(12).Padding(10).Background("#F3F5FB").Column(c =>
             {
                 c.Item().PaddingBottom(4).Text("Payments included in this settlement")
                     .FontSize(8).FontColor(MutedColor);

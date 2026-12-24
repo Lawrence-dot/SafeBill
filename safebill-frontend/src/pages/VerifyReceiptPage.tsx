@@ -1,7 +1,12 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { receiptsApi } from '../api/receipts';
+import { receiptsApi, type Receipt } from '../api/receipts';
 import { ReceiptCard } from '../components/invoices/ReceiptCard';
+import {
+  ReceiptVerificationPanel,
+  type ReceiptVerificationStatus,
+} from '../components/receipts/ReceiptVerificationPanel';
 import { Spinner } from '../components/ui/Spinner';
 
 export function VerifyReceiptPage() {
@@ -49,18 +54,7 @@ export function VerifyReceiptPage() {
 
         {receipt && (
           <>
-            <div className="mb-6 rounded-md border border-success bg-success/10 p-4">
-              <p className="text-sm font-medium text-success">
-                ✓ Verified authentic receipt
-              </p>
-              <p className="mt-1 text-xs text-text-muted">
-                This receipt was served directly from SafeBill&rsquo;s records. The
-                amount, date, and transaction below match what was stored when the
-                receipt was generated.
-              </p>
-            </div>
-
-            <ReceiptCard receipt={receipt} hideQr />
+            <VerifiedReceipt receipt={receipt} />
 
             <p className="mt-6 text-center text-xs text-text-muted">
               <Link to="/" className="underline hover:text-text">
@@ -71,5 +65,42 @@ export function VerifyReceiptPage() {
         )}
       </div>
     </div>
+  );
+}
+
+function VerifiedReceipt({ receipt }: { receipt: Receipt }) {
+  const [status, setStatus] =
+    useState<ReceiptVerificationStatus>('checking');
+
+  return (
+    <>
+      <div className="mb-4">
+        <ReceiptVerificationPanel
+          receipt={receipt}
+          onStatusChange={setStatus}
+        />
+      </div>
+
+      {status === 'mismatch' ? (
+        <div
+          role="alert"
+          className="rounded-md border border-danger/50 bg-surface p-6"
+        >
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-danger">
+            Receipt withheld
+          </p>
+          <p className="mt-2 text-base font-medium">
+            These receipt details could not be verified.
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-text-muted">
+            The core fields no longer match the fingerprint stored with this
+            receipt, so the document is hidden. Ask the issuer to reissue it and
+            share the new verification link.
+          </p>
+        </div>
+      ) : status !== 'checking' ? (
+        <ReceiptCard receipt={receipt} hideQr />
+      ) : null}
+    </>
   );
 }

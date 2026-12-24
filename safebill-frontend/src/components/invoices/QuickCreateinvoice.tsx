@@ -84,10 +84,10 @@ export function QuickCreateInvoice() {
 
   if (!open) {
     return (
-      <div className="flex items-center justify-between rounded-md bg-surface px-6 py-4">
+      <div className="quick-create">
         <div className="pr-2">
-          <p className="text-sm font-medium">Create an invoice</p>
-          <p className="text-xs text-text-muted">Takes about 10 seconds.</p>
+          <p className="quick-create__title">Create an invoice</p>
+          <p className="quick-create__copy">Takes about 10 seconds.</p>
         </div>
 
         <Button onClick={() => setOpen(true)}>New invoice</Button>
@@ -98,15 +98,15 @@ export function QuickCreateInvoice() {
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="rounded-md bg-surface-2 p-6"
+      className="quick-create-form"
     >
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-medium">New invoice</h2>
+      <div className="quick-create__top mb-4 flex items-center justify-between">
+        <h2 className="quick-create__heading">New invoice</h2>
 
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="cursor-pointer text-xs text-text-muted hover:text-text"
+          className="quick-create__cancel"
         >
           Cancel
         </button>
@@ -153,7 +153,7 @@ export function QuickCreateInvoice() {
           <select
             id="quick-currency"
             {...register('currency')}
-            className="min-h-11 rounded-sm border border-line bg-surface px-3 py-2 text-text focus:border-accent focus:outline-none"
+            className="app-select"
           >
             <option value="USDC">USDC · Arc Testnet</option>
             <option value="USDT">USDT · BNB Chain</option>

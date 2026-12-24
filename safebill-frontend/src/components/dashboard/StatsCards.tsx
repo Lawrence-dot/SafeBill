@@ -17,38 +17,48 @@ export function StatsCards({ invoices }: Props) {
   const fmtShort = (n: number) =>
     n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${n.toFixed(2)}`;
 
-  return (
-    <section className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-      <StatCard
-        label="Total invoiced"
-        value={fmtShort(totalInvoiced)}
-        sub={`${invoices.length} invoice${invoices.length === 1 ? '' : 's'}`}
-      />
-      <StatCard
-        label="Received"
-        value={fmtShort(totalReceived)}
-        sub={`${paid.length} fully paid${partial.length ? `, ${partial.length} partial` : ''}`}
-      />
-      <StatCard
-        label="Pending"
-        value={fmtShort(totalPending)}
-        sub={`${pending.length} open`}
-      />
-      <StatCard
-        label="Partial in flight"
-        value={fmtShort(partial.reduce((s, i) => s + (i.amount - i.amountPaid), 0))}
-        sub={`${partial.length} awaiting balance`}
-      />
-    </section>
-  );
-}
+  const stats = [
+    {
+      label: 'Total invoiced',
+      value: fmtShort(totalInvoiced),
+      sub: `${invoices.length} invoice${invoices.length === 1 ? '' : 's'}`,
+    },
+    {
+      label: 'Received',
+      value: fmtShort(totalReceived),
+      sub: `${paid.length} fully paid${partial.length ? `, ${partial.length} partial` : ''}`,
+    },
+    {
+      label: 'Pending',
+      value: fmtShort(totalPending),
+      sub: `${pending.length} open`,
+    },
+    {
+      label: 'Partial in flight',
+      value: fmtShort(
+        partial.reduce((s, i) => s + (i.amount - i.amountPaid), 0),
+      ),
+      sub: `${partial.length} awaiting balance`,
+    },
+  ];
 
-function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <Card>
-      <div className="text-xs text-text-muted">{label}</div>
-      <div className="mt-2 font-mono text-2xl tabular">{value}</div>
-      <div className="mt-1 text-xs text-text-muted">{sub}</div>
-    </Card>
+    <section
+      className="app-stagger grid grid-cols-2 gap-4 md:grid-cols-4"
+      aria-label="Invoice totals"
+    >
+      {stats.map((stat, index) => (
+        <Card key={stat.label} className="stat-card">
+          <div className="stat-card__head">
+            <span className="stat-card__index">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span className="stat-card__label">{stat.label}</span>
+          </div>
+          <div className="stat-card__value">{stat.value}</div>
+          <div className="stat-card__sub">{stat.sub}</div>
+        </Card>
+      ))}
+    </section>
   );
 }

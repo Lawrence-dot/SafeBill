@@ -103,11 +103,12 @@ export function InvoiceCreatePage() {
 
   return (
     <div className="max-w-xl">
-      <header className="sticky top-14 z-10 mb-4 bg-bg pt-4 pb-6 lg:top-0 lg:pt-8">
+      <header className="mb-4">
+        <p className="app-kicker">Billing / new invoice</p>
         <h1 className="text-2xl font-medium tracking-tight">
           New invoice
         </h1>
-        <p className="mt-2 text-sm text-text-muted">
+        <p className="app-page-subtitle">
           Your client will get a link they can pay with any wallet. The payment
           lands in your private balance — not on your public address.
         </p>

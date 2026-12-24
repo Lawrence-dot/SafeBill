@@ -270,38 +270,40 @@ export function BalanceCards() {
     !bnb.private.loading;
 
   return (
-    <section className="mb-6">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-medium">Balances</h2>
+    <section className="app-balance-section mb-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="app-section-heading">Balances</h2>
 
         <div className="flex items-center gap-3 text-xs">
           <button
+            type="button"
             onClick={refetch}
-            className="cursor-pointer text-text-muted hover:text-text"
+            className="app-text-button"
           >
             Refresh
           </button>
 
           <button
+            type="button"
             onClick={() => setHidden((value) => !value)}
-            className="cursor-pointer text-text-muted hover:text-text"
+            className="app-text-button"
           >
             {hidden ? 'Show' : 'Hide'}
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card>
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-medium">USDC</h3>
-            <span className="text-xs text-text-muted">Arc Testnet</span>
+      <div className="app-balance-grid app-stagger grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className="balance-card">
+          <div className="mb-5 flex items-center justify-between">
+            <h3 className="balance-card__currency">USDC</h3>
+            <span className="balance-card__network">Arc Testnet</span>
           </div>
 
           <div className="space-y-4">
             <div>
               <p className="mb-1 text-xs text-text-muted">Public wallet</p>
-              <div className="font-mono text-xl tabular">
+              <div className="balance-card__public font-mono tabular">
                 {publicUsdc.loading
                   ? '…'
                   : hidden
@@ -320,7 +322,7 @@ export function BalanceCards() {
               <p className="mb-1 text-xs text-text-muted">
                 Private balance
               </p>
-              <div className="font-mono text-xl tabular">
+              <div className="balance-card__private font-mono tabular">
                 {privateUsdc.loading
                   ? '…'
                   : hidden
@@ -365,10 +367,10 @@ export function BalanceCards() {
           </div>
         </Card>
 
-        <Card>
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-medium">USDT</h3>
-            <span className="text-xs text-text-muted">
+        <Card className="balance-card">
+          <div className="mb-5 flex items-center justify-between">
+            <h3 className="balance-card__currency">USDT</h3>
+            <span className="balance-card__network">
               BNB Chain Mainnet
             </span>
           </div>
@@ -379,7 +381,7 @@ export function BalanceCards() {
                 Public wallet
               </p>
 
-              <div className="font-mono text-xl tabular">
+              <div className="balance-card__public font-mono tabular">
                 {bnb.public.loading
                   ? '…'
                   : hidden
@@ -399,7 +401,7 @@ export function BalanceCards() {
                 Private balance
               </p>
 
-              <div className="font-mono text-xl tabular">
+              <div className="balance-card__private font-mono tabular">
                 {bnb.private.loading
                   ? '…'
                   : hidden

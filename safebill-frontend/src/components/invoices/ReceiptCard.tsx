@@ -17,7 +17,7 @@ interface Props {
 export function ReceiptCard({ receipt, hideQr = false }: Props) {
   const paidOn = new Date(receipt.paidAt).toLocaleString();
   const verifyUrl = `${window.location.origin}/verify/${receipt.receiptNumber}`;
-  const borderColor = receipt.borderColor ?? '#2A2E36';
+  const borderColor = receipt.borderColor ?? '#45B69C';
 
   const isSettlement = receipt.kind === 'settlement';
   const isPartial = !isSettlement && receipt.amount < receipt.invoiceAmount;

@@ -90,7 +90,7 @@ export function ChatPanel() {
                     key={s}
                     type="button"
                     onClick={() => handleSuggestion(s)}
-                    className="rounded-sm bg-surface-2 px-3 py-1.5 text-xs text-text-muted hover:text-text cursor-pointer"
+                    className="rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs text-text-muted hover:text-text cursor-pointer"
                   >
                     {s}
                   </button>

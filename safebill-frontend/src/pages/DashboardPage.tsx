@@ -64,18 +64,24 @@ export default function DashboardPage() {
     )
     .slice(0, 5);
 
+  const monthLabel = new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
+
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="app-dashboard w-full max-w-7xl space-y-7">
       {/* Page header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="app-dashboard__hero flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Dashboard
+          <p className="app-kicker">Overview / {monthLabel}</p>
+          <h1 className="mt-3">
+            Your business, <em>at a glance.</em>
           </h1>
-          <p className="mt-1 text-sm text-text-muted">
+          <p className="app-page-subtitle">
             Welcome back
             {profile?.businessName ? `, ${profile.businessName}` : ''}.
-            Here's your business overview.
+            Here&apos;s what&apos;s moving today.
           </p>
         </div>
 
@@ -88,26 +94,24 @@ export default function DashboardPage() {
       {/* AI Assistant */}
       <Link
         to="/app/assistant"
-        className="group flex items-center justify-between gap-4 rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/50 sm:p-5"
+        className="app-assistant-banner"
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-accent/10 text-accent">
-            <span className="text-xl">✦</span>
-          </div>
+        <span className="app-assistant-banner__icon" aria-hidden="true">
+          ✦
+        </span>
 
-          <div className="min-w-0">
-            <h2 className="text-sm font-medium">
-              Your AI Assistant
-            </h2>
-            <p className="mt-1 text-xs text-text-muted">
-              Get financial insights, ask questions, or create invoices using natural language.
-            </p>
-          </div>
+        <div className="app-assistant-banner__copy">
+          <p className="app-kicker app-kicker--on-dark">SafeBill assistant</p>
+          <h2>Ask your books anything.</h2>
+          <p>
+            Get financial insights, ask questions, or create an invoice in
+            plain language.
+          </p>
         </div>
 
-        <span className="shrink-0 text-sm font-medium text-accent transition-transform group-hover:translate-x-1">
-          <span className="hidden sm:inline">Open Assistant →</span>
-          <span className="sm:hidden">Open →</span>
+        <span className="app-assistant-banner__cta">
+          Open assistant
+          <span aria-hidden="true">→</span>
         </span>
       </Link>
 
@@ -115,46 +119,55 @@ export default function DashboardPage() {
       <StatsCards invoices={invoices} />
 
       {/* Revenue analytics */}
-      <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-          Revenue analytics
-        </h2>
+      <section className="space-y-4">
+        <div className="app-section-head">
+          <div>
+            <p className="app-kicker">Money in</p>
+            <h2 className="app-section-heading">Revenue analytics</h2>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="app-stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Last7DaysChart invoices={invoices} />
           <MonthlyChart invoices={invoices} />
         </div>
       </section>
 
       {/* Invoice analytics */}
-      <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-          Invoice analytics
-        </h2>
+      <section className="space-y-4">
+        <div className="app-section-head">
+          <div>
+            <p className="app-kicker">Pipeline</p>
+            <h2 className="app-section-heading">Invoice analytics</h2>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="app-stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
           <StatusChart invoices={invoices} />
           <InvoiceVolumeChart invoices={invoices} />
         </div>
       </section>
 
       {/* Collection analytics */}
-      <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-          Collections and clients
-        </h2>
+      <section className="space-y-4">
+        <div className="app-section-head">
+          <div>
+            <p className="app-kicker">Follow-through</p>
+            <h2 className="app-section-heading">Collections and clients</h2>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="app-stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
           <CollectedOutstandingChart invoices={invoices} />
           <TopClientsChart invoices={invoices} />
         </div>
       </section>
 
       {/* Recent payments */}
-      <Card>
+      <Card className="app-table-card">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium">Recent payments</h2>
+            <h2 className="app-card-title">Recent payments</h2>
             <p className="mt-1 text-xs text-text-muted">
               Latest payments received, including relay fees.
             </p>
@@ -167,7 +180,7 @@ export default function DashboardPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px] text-left text-sm">
+            <table className="app-table w-full min-w-[750px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
                   <th className="pb-3 pr-4 font-medium">Client</th>
@@ -212,8 +225,8 @@ export default function DashboardPage() {
 
                       <td className="py-4 text-right">
                         <Link
-                          to={`/invoices/${payment.invoiceId}`}
-                          className="text-xs font-medium text-accent hover:underline"
+                          to={`/app/invoices/${payment.invoiceId}`}
+                          className="app-table-link"
                         >
                           View
                         </Link>
@@ -228,10 +241,10 @@ export default function DashboardPage() {
       </Card>
 
       {/* Recent invoices */}
-      <Card>
+      <Card className="app-table-card">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium">Recent invoices</h2>
+            <h2 className="app-card-title">Recent invoices</h2>
             <p className="mt-1 text-xs text-text-muted">
               Your latest invoice activity.
             </p>
@@ -239,7 +252,7 @@ export default function DashboardPage() {
 
           <Link
             to="/app/invoices"
-            className="text-xs font-medium text-accent hover:underline"
+            className="app-text-link"
           >
             View all →
           </Link>
@@ -251,7 +264,7 @@ export default function DashboardPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-sm">
+            <table className="app-table w-full min-w-[600px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
                   <th className="pb-3 pr-4 font-medium">Client</th>
@@ -291,8 +304,8 @@ export default function DashboardPage() {
 
                     <td className="py-4 text-right">
                       <Link
-                        to={`/invoices/${invoice.id}`}
-                        className="text-xs font-medium text-accent hover:underline"
+                        to={`/app/invoices/${invoice.id}`}
+                        className="app-table-link"
                       >
                         View
                       </Link>

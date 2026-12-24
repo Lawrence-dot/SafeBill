@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { receiptsApi, downloadReceiptPdf } from '../api/receipts';
 import { ReceiptCard } from '../components/invoices/ReceiptCard';
+import { ReceiptVerificationPanel } from '../components/receipts/ReceiptVerificationPanel';
 import { Button } from '../components/ui/Button';
 import { Spinner } from '../components/ui/Spinner';
 import { EmailPromptModal } from '../components/ui/EmailPromptModal';
@@ -61,15 +62,20 @@ export function ReceiptDetailPage() {
   return (
     <div className="max-w-3xl">
       <div className="mb-4">
+        <p className="app-kicker">Document / receipt</p>
         <Link
           to="/app/receipts"
-          className="text-sm text-text-muted hover:text-text"
+          className="mt-2 inline-block text-sm text-text-muted hover:text-text"
         >
           ← All receipts
         </Link>
       </div>
 
       <ReceiptCard receipt={receipt} />
+
+      <div className="no-print mt-4">
+        <ReceiptVerificationPanel receipt={receipt} />
+      </div>
 
       <div className="no-print mt-6 flex flex-wrap gap-2">
         <Button variant="ghost" onClick={() => window.print()}>
