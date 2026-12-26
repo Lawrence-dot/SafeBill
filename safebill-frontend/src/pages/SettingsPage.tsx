@@ -334,8 +334,12 @@ export function SettingsPage() {
       });
 
       queryClient.invalidateQueries({ queryKey: ['profile'] });
-      setReceiptSuccess('Receipt style saved');
-      toast.success('Receipt style saved');
+      setReceiptSuccess(
+        'Receipt style saved. It applies to newly generated receipts only; existing receipts keep their current style.',
+      );
+      toast.success(
+        'Receipt style saved for newly generated receipts only. Existing receipts are unchanged.',
+      );
       setTimeout(() => setReceiptSuccess(null), 3000);
     } catch {
       toast.error('Could not save receipt style. Please try again.');
@@ -598,7 +602,9 @@ export function SettingsPage() {
                 Receipt customization
               </h2>
               <p className="mt-1 text-sm leading-6 text-text-muted">
-                Customize the appearance of receipts generated for your customers.
+                Customize how your receipts look. Changes apply to newly
+                generated receipts only — existing receipts keep their original
+                style.
               </p>
             </div>
 
