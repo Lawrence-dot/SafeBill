@@ -8,6 +8,12 @@ export interface Profile {
   businessName: string | null;
   receiptBorderColor?: string | null;
   receiptLogoDataUrl?: string | null;
+  receiptFooterDesign?: string | null;
+  receiptFooterMessage?: string | null;
+  receiptShowPaymentBreakdown?: boolean;
+  receiptShowTransactionRefs?: boolean;
+  receiptShowQr?: boolean;
+  receiptShowMemo?: boolean;
   interests?: string[];
   industry?: string | null;
   location?: string | null;
@@ -21,6 +27,12 @@ export interface UpdateProfilePayload {
   businessName?: string | null;
   receiptBorderColor?: string | null;
   receiptLogoDataUrl?: string | null;
+  receiptFooterDesign?: string | null;
+  receiptFooterMessage?: string | null;
+  receiptShowPaymentBreakdown?: boolean;
+  receiptShowTransactionRefs?: boolean;
+  receiptShowQr?: boolean;
+  receiptShowMemo?: boolean;
   fullName?: string;
 }
 

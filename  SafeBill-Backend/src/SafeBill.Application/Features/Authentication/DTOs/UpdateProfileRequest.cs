@@ -9,4 +9,10 @@ public record UpdateProfileRequest(
     bool? Onboarded,
     string? ReceiptBorderColor,
     string? ReceiptLogoDataUrl,
-    string? BusinessName = null);
+    string? BusinessName = null,
+    string? ReceiptFooterDesign = null,
+    string? ReceiptFooterMessage = null,
+    bool? ReceiptShowPaymentBreakdown = null,
+    bool? ReceiptShowTransactionRefs = null,
+    bool? ReceiptShowQr = null,
+    bool? ReceiptShowMemo = null);

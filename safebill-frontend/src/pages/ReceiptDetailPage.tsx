@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { receiptsApi, downloadReceiptPdf } from '../api/receipts';
+import {
+  receiptsApi,
+  downloadReceiptPdf,
+  printReceiptPdf,
+} from '../api/receipts';
 import { ReceiptCard } from '../components/invoices/ReceiptCard';
 import { ReceiptVerificationPanel } from '../components/receipts/ReceiptVerificationPanel';
 import { Button } from '../components/ui/Button';
@@ -21,6 +25,26 @@ export function ReceiptDetailPage() {
   const [emailSubmitting, setEmailSubmitting] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailSuccess, setEmailSuccess] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState<string | null>(null);
+
+  async function handlePrint() {
+    if (!receipt) return;
+
+    setPrinting(true);
+    setPrintError(null);
+
+    try {
+      await printReceiptPdf(receipt.id);
+    } catch (error) {
+      console.error('[ReceiptDetailPage] print', error);
+      setPrintError(
+        'Could not prepare the print view. Download the PDF and print it from your PDF viewer instead.',
+      );
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   async function handleEmailSubmit(toEmail: string) {
     if (!receipt) return;
@@ -78,7 +102,7 @@ export function ReceiptDetailPage() {
       </div>
 
       <div className="no-print mt-6 flex flex-wrap gap-2">
-        <Button variant="ghost" onClick={() => window.print()}>
+        <Button variant="ghost" loading={printing} onClick={handlePrint}>
           Print
         </Button>
         <Button
@@ -101,6 +125,12 @@ export function ReceiptDetailPage() {
         <div className="mt-4 rounded-sm border border-success bg-success/10 px-3 py-2 text-sm text-success">
           {emailSuccess}
         </div>
+      )}
+
+      {printError && (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {printError}
+        </p>
       )}
 
       <EmailPromptModal

@@ -84,6 +84,12 @@ public class AppDbContext(
             entity.Property(x => x.WalletAddress).HasMaxLength(42);
             entity.Property(x => x.ReceiptBorderColor).HasMaxLength(9);
             entity.Property(x => x.ReceiptLogoDataUrl).HasMaxLength(400_000);
+            entity.Property(x => x.ReceiptFooterDesign).HasMaxLength(20);
+            entity.Property(x => x.ReceiptFooterMessage).HasMaxLength(160);
+            entity.Property(x => x.ReceiptShowPaymentBreakdown).HasDefaultValue(true);
+            entity.Property(x => x.ReceiptShowTransactionRefs).HasDefaultValue(true);
+            entity.Property(x => x.ReceiptShowQr).HasDefaultValue(true);
+            entity.Property(x => x.ReceiptShowMemo).HasDefaultValue(true);
             entity.Property(x => x.BusinessName).HasMaxLength(120);
 
             entity.HasIndex(x => x.WalletAddress)
@@ -269,6 +275,8 @@ public class AppDbContext(
             entity.Property(x => x.Notes).HasMaxLength(500);
             entity.Property(x => x.BorderColor).HasMaxLength(9);
             entity.Property(x => x.LogoDataUrl).HasMaxLength(400_000);
+            entity.Property(x => x.FooterDesign).HasMaxLength(20);
+            entity.Property(x => x.FooterMessage).HasMaxLength(160);
             entity.Property(x => x.ContentHash).HasMaxLength(64);
 
             entity.Property(x => x.Kind)

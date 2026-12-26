@@ -23,4 +23,10 @@ public record ReceiptResponse(
     string? LogoDataUrl,
     string? ContentHash,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    string? FooterDesign = null,
+    string? FooterMessage = null,
+    bool? ShowPaymentBreakdown = null,
+    bool? ShowTransactionRefs = null,
+    bool? ShowQr = null,
+    bool? ShowMemo = null);

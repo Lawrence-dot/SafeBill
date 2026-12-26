@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using SafeBill.Application.Features.Authentication.DTOs;
 using SafeBill.Application.Features.Authentication.Interfaces;
+using SafeBill.Application.Features.Receipts;
 using SafeBill.Infrastructure.Identity;
 using SafeBill.Infrastructure.Persistence.Context;
 
@@ -435,7 +436,7 @@ public class AuthService(
                 var trimmed = request.ReceiptBorderColor.Trim();
                 if (!HexColorRegex.IsMatch(trimmed))
                     throw new ValidationException(
-                        "Border color must be a hex value like #EC7357.");
+                        "Border color must be a hex value like #F58549.");
                 user.ReceiptBorderColor = trimmed.ToUpperInvariant();
             }
         }
@@ -459,6 +460,49 @@ public class AuthService(
                 user.ReceiptLogoDataUrl = request.ReceiptLogoDataUrl;
             }
         }
+
+        if (request.ReceiptFooterDesign is not null)
+        {
+            var footerDesign = request.ReceiptFooterDesign.Trim().ToLowerInvariant();
+
+            if (footerDesign.Length == 0)
+            {
+                user.ReceiptFooterDesign = null;
+            }
+            else if (!ReceiptFooterDesigns.IsSupported(footerDesign))
+            {
+                throw new ValidationException("Unsupported receipt footer design.");
+            }
+            else
+            {
+                user.ReceiptFooterDesign = footerDesign;
+            }
+        }
+
+        if (request.ReceiptFooterMessage is not null)
+        {
+            var footerMessage = request.ReceiptFooterMessage.Trim();
+
+            if (footerMessage.Length > ReceiptFooterDesigns.MaxFooterMessageLength)
+                throw new ValidationException(
+                    $"Footer message must be {ReceiptFooterDesigns.MaxFooterMessageLength} characters or fewer.");
+
+            user.ReceiptFooterMessage = footerMessage.Length == 0
+                ? null
+                : footerMessage;
+        }
+
+        if (request.ReceiptShowPaymentBreakdown.HasValue)
+            user.ReceiptShowPaymentBreakdown = request.ReceiptShowPaymentBreakdown.Value;
+
+        if (request.ReceiptShowTransactionRefs.HasValue)
+            user.ReceiptShowTransactionRefs = request.ReceiptShowTransactionRefs.Value;
+
+        if (request.ReceiptShowQr.HasValue)
+            user.ReceiptShowQr = request.ReceiptShowQr.Value;
+
+        if (request.ReceiptShowMemo.HasValue)
+            user.ReceiptShowMemo = request.ReceiptShowMemo.Value;
 
         if (request.BusinessName is not null)
         {
@@ -581,6 +625,12 @@ public class AuthService(
             CreatedAt = user.CreatedAt,
             ReceiptBorderColor = user.ReceiptBorderColor,
             ReceiptLogoDataUrl = user.ReceiptLogoDataUrl,
+            ReceiptFooterDesign = user.ReceiptFooterDesign,
+            ReceiptFooterMessage = user.ReceiptFooterMessage,
+            ReceiptShowPaymentBreakdown = user.ReceiptShowPaymentBreakdown,
+            ReceiptShowTransactionRefs = user.ReceiptShowTransactionRefs,
+            ReceiptShowQr = user.ReceiptShowQr,
+            ReceiptShowMemo = user.ReceiptShowMemo,
             BusinessName = user.BusinessName,
             WalletAddress = user.WalletAddress,
         };

@@ -23,6 +23,12 @@ export interface Receipt {
   notes: string | null;
   borderColor: string | null;
   logoDataUrl: string | null;
+  footerDesign: string | null;
+  footerMessage: string | null;
+  showPaymentBreakdown: boolean | null;
+  showTransactionRefs: boolean | null;
+  showQr: boolean | null;
+  showMemo: boolean | null;
   contentHash: string | null;
   createdAt: string;
   updatedAt: string | null;
@@ -73,16 +79,7 @@ export const receiptsApi = {
 };
 
 export function downloadReceiptPdf(id: string, filename: string): void {
-  const token = localStorage.getItem('sb_access_token');
-  if (!token) return;
-
-  const url = receiptsApi.pdfUrl(id);
-
-  fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-    .then((res) => {
-      if (!res.ok) throw new Error(`Download failed (${res.status})`);
-      return res.blob();
-    })
+  void fetchReceiptPdf(id)
     .then((blob) => {
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -97,4 +94,67 @@ export function downloadReceiptPdf(id: string, filename: string): void {
       console.error('[downloadReceiptPdf]', e);
       alert('Could not download PDF.');
     });
+}
+
+/**
+ * Sends the server-generated (and therefore QR-bearing, customized) receipt
+ * PDF to the browser's print dialog instead of printing the on-screen card.
+ */
+export async function printReceiptPdf(id: string): Promise<void> {
+  const blob = await fetchReceiptPdf(id);
+  const objectUrl = URL.createObjectURL(blob);
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.tabIndex = -1;
+  Object.assign(iframe.style, {
+    position: 'fixed',
+    left: '-10000px',
+    top: '0',
+    width: '1px',
+    height: '1px',
+    border: '0',
+    opacity: '0',
+    pointerEvents: 'none',
+  });
+
+  let cleanedUp = false;
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    iframe.remove();
+    URL.revokeObjectURL(objectUrl);
+  };
+
+  iframe.onload = () => {
+    try {
+      const printWindow = iframe.contentWindow;
+      if (!printWindow) throw new Error('Print view is unavailable.');
+
+      printWindow.addEventListener('afterprint', cleanup, { once: true });
+      printWindow.focus();
+      printWindow.print();
+      // Some browsers do not emit afterprint for embedded PDFs.
+      window.setTimeout(cleanup, 60_000);
+    } catch (error) {
+      console.error('[printReceiptPdf]', error);
+      // Keep the exact PDF available if the browser cannot print an iframe.
+      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      window.setTimeout(cleanup, 60_000);
+    }
+  };
+
+  iframe.src = objectUrl;
+  document.body.appendChild(iframe);
+}
+
+async function fetchReceiptPdf(id: string): Promise<Blob> {
+  const token = localStorage.getItem('sb_access_token');
+  if (!token) throw new Error('Your session has expired.');
+
+  const response = await fetch(receiptsApi.pdfUrl(id), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+
+  return response.blob();
 }

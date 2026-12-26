@@ -22,5 +22,11 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? WalletAddress { get; set; }   
     public string? ReceiptBorderColor { get; set; }
     public string? ReceiptLogoDataUrl { get; set; }
+    public string? ReceiptFooterDesign { get; set; }
+    public string? ReceiptFooterMessage { get; set; }
+    public bool ReceiptShowPaymentBreakdown { get; set; } = true;
+    public bool ReceiptShowTransactionRefs { get; set; } = true;
+    public bool ReceiptShowQr { get; set; } = true;
+    public bool ReceiptShowMemo { get; set; } = true;
     public string? BusinessName { get; set; }
 }

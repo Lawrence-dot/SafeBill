@@ -14,6 +14,12 @@ public record UserResponse
     public DateTime CreatedAt { get; init; }
     public string? ReceiptBorderColor { get; init; }
     public string? ReceiptLogoDataUrl { get; init; }
+    public string? ReceiptFooterDesign { get; init; }
+    public string? ReceiptFooterMessage { get; init; }
+    public bool ReceiptShowPaymentBreakdown { get; init; } = true;
+    public bool ReceiptShowTransactionRefs { get; init; } = true;
+    public bool ReceiptShowQr { get; init; } = true;
+    public bool ReceiptShowMemo { get; init; } = true;
     public string? BusinessName { get; init; }
     public string? WalletAddress { get; init; }
 }

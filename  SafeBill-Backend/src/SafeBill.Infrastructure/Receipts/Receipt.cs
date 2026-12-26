@@ -35,6 +35,12 @@ public class Receipt
     public string? Notes { get; set; }
     public string? BorderColor { get; set; }
     public string? LogoDataUrl { get; set; }
+    public string? FooterDesign { get; set; }
+    public string? FooterMessage { get; set; }
+    public bool? ShowPaymentBreakdown { get; set; }
+    public bool? ShowTransactionRefs { get; set; }
+    public bool? ShowQr { get; set; }
+    public bool? ShowMemo { get; set; }
     public string? ContentHash { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

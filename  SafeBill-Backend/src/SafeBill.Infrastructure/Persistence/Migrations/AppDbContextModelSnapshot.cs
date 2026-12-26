@@ -233,9 +233,37 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .HasMaxLength(9)
                         .HasColumnType("nvarchar(9)");
 
+                    b.Property<string>("ReceiptFooterDesign")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ReceiptFooterMessage")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
                     b.Property<string>("ReceiptLogoDataUrl")
                         .HasMaxLength(400000)
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("ReceiptShowMemo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("ReceiptShowPaymentBreakdown")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("ReceiptShowQr")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("ReceiptShowTransactionRefs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
@@ -552,6 +580,14 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("FooterDesign")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FooterMessage")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
                     b.Property<decimal>("InvoiceAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -600,6 +636,18 @@ namespace SafeBill.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal?>("RelayFee")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool?>("ShowMemo")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("ShowPaymentBreakdown")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("ShowQr")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("ShowTransactionRefs")
+                        .HasColumnType("bit");
 
                     b.Property<string>("TxHash")
                         .HasMaxLength(66)

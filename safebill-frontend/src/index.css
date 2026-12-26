@@ -141,8 +141,13 @@ body {
 
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* ── Print: show only the receipt ─────────────────────────────────────── */
+/* ── Print: show only the receipt, with its saved customization ───────── */
 @media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
   body * {
     visibility: hidden;
   }
@@ -153,79 +158,46 @@ body {
   }
 
   .print-receipt {
+    --bg: #fffaf0;
+    --surface: #fffdf6;
+    --surface-2: #f9e9c9;
+    --line: rgba(88, 81, 35, 0.28);
+    --text: #585123;
+    --text-muted: #766d42;
+    --accent: #f58549;
+    --accent-ink: #772f1a;
+    --on-accent: #585123;
+    --success: #eec170;
+    --success-ink: #585123;
+    --danger: #772f1a;
+
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
-    padding: 2rem;
-    background: white !important;
-    color: black !important;
-    border: 0 !important;
+    max-width: none;
+    margin: 0;
+    padding: 0.75rem;
     border-radius: 0 !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    break-inside: avoid;
   }
 
   .print-receipt * {
-    color: black !important;
-    background: transparent !important;
-    border-color: #ddd !important;
-  }
-
-  .print-receipt .text-text-muted {
-    color: #555 !important;
-  }
-
-  .print-receipt .text-success {
-    color: #0a8 !important;
-  }
-
-  .no-print {
-    display: none !important;
-  }
-}
-
-/* ── Print: show only the receipt ─────────────────────────────────────── */
-@media print {
-  body * {
-    visibility: hidden;
-  }
-
-  .print-receipt,
-  .print-receipt * {
-    visibility: visible;
-  }
-
-  .print-receipt {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    padding: 1.5rem;
-    background: white !important;
-    color: black !important;
-    border-color: black !important;
-    border-radius: 0 !important;
-  }
-
-  .print-receipt * {
-    color: black !important;
-    background: transparent !important;
-    border-color: #999 !important;
-  }
-
-  .print-receipt .text-text-muted {
-    color: #555 !important;
-  }
-
-  .print-receipt .text-success {
-    color: #0a8 !important;
-    border-color: #0a8 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .no-print {
     display: none !important;
   }
 
-  .print-receipt .bg-white {
-    background: white !important;
+  /* The on-screen page may be taller than A4 because of the app chrome. */
+  body {
+    background: #ffffff !important;
   }
 }

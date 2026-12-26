@@ -2,6 +2,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import type { Receipt } from '../../api/receipts';
 import { explorerTxUrl } from '../../api/paymenturi';
+import { ReceiptFooterArt } from '../receipts/ReceiptFooterArt';
 
 const fmt = (n: number) =>
   n.toLocaleString('en-US', {
@@ -34,6 +35,11 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
     !isSettlement &&
     receipt.relayFee != null &&
     receipt.netAmount != null;
+  const showPaymentBreakdown =
+    receipt.showPaymentBreakdown !== false && hasPaymentBreakdown;
+  const showTransactionRefs = receipt.showTransactionRefs !== false;
+  const showQr = !hideQr && receipt.showQr !== false;
+  const showMemo = receipt.showMemo !== false;
 
   return (
     <div
@@ -105,7 +111,7 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
             </p>
 
             {/* Relay fee breakdown */}
-            {hasPaymentBreakdown && (
+            {showPaymentBreakdown && (
               <div className="mt-5 max-w-sm rounded-sm bg-bg p-4">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-muted">
                   Payment breakdown
@@ -182,7 +188,7 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
             )}
           </div>
 
-          {!hideQr && (
+          {showQr && (
             <div className="flex flex-col items-center self-start sm:self-center">
               <div className="rounded-md bg-white p-2">
                 <QRCodeSVG value={verifyUrl} size={104} level="M" />
@@ -215,11 +221,13 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
             />
           )}
 
-          {receipt.memo && <Field label="For" value={receipt.memo} />}
+          {showMemo && receipt.memo && (
+            <Field label="For" value={receipt.memo} />
+          )}
         </dl>
 
         {/* Transactions */}
-        {receipt.kind === 'payment' && receipt.txHash && (
+        {showTransactionRefs && receipt.kind === 'payment' && receipt.txHash && (
           <div className="mb-6 rounded-sm bg-bg p-4">
             <p className="mb-1 text-xs text-text-muted">Transaction</p>
             <a
@@ -233,7 +241,9 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
           </div>
         )}
 
-        {receipt.kind === 'settlement' && receipt.paymentTxHashes && (
+        {showTransactionRefs &&
+          receipt.kind === 'settlement' &&
+          receipt.paymentTxHashes && (
           <div className="mb-6 rounded-sm bg-bg p-4">
             <p className="mb-2 text-xs text-text-muted">
               Payments included in this settlement
@@ -262,13 +272,26 @@ export function ReceiptCard({ receipt, hideQr = false }: Props) {
           </div>
         )}
 
-        <p className="border-t border-line pt-4 text-xs leading-relaxed text-text-muted">
-          {isSettlement
-            ? `This settlement receipt confirms that invoice #${receipt.invoiceId.slice(0, 8)} was paid in full — ${fmt(receipt.amount)} ${receipt.currency} received across ${parseTxHashes(receipt.paymentTxHashes ?? '[]').length} payment(s). Payment was received privately via Hinkal. Scan the QR code to verify against SafeBill's records.`
-            : isPartial
-              ? `This receipt confirms a gross payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)} (total ${fmt(receipt.invoiceAmount)} ${receipt.currency}). The invoice is not yet fully paid.`
-              : `This receipt confirms a gross payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)}. Payment was received privately via Hinkal. Scan the QR code to verify against SafeBill's records.`}
-        </p>
+        <div className="border-t border-line pt-4">
+          <ReceiptFooterArt
+            design={receipt.footerDesign}
+            color={borderColor}
+          />
+
+          {receipt.footerMessage && (
+            <p className="mt-3 text-sm leading-relaxed">
+              {receipt.footerMessage}
+            </p>
+          )}
+
+          <p className="text-xs leading-relaxed text-text-muted">
+            {isSettlement
+              ? `This settlement receipt confirms that invoice #${receipt.invoiceId.slice(0, 8)} was paid in full — ${fmt(receipt.amount)} ${receipt.currency} received across ${parseTxHashes(receipt.paymentTxHashes ?? '[]').length} payment(s). Payment was received privately via Hinkal. Verify against SafeBill's records.`
+              : isPartial
+                ? `This receipt confirms a gross payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)} (total ${fmt(receipt.invoiceAmount)} ${receipt.currency}). The invoice is not yet fully paid.`
+                : `This receipt confirms a gross payment of ${fmt(receipt.amount)} ${receipt.currency} toward invoice #${receipt.invoiceId.slice(0, 8)}. Payment was received privately via Hinkal. Verify against SafeBill's records.`}
+          </p>
+        </div>
       </div>
     </div>
   );

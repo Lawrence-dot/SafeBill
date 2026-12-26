@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using SafeBill.Application.Features.Receipts;
 using SafeBill.Application.Features.Receipts.DTOs;
 using SafeBill.Application.Features.Receipts.Interfaces;
 using SafeBill.Infrastructure.Invoices;
@@ -153,6 +154,12 @@ public class ReceiptService(AppDbContext db) : IReceiptService
                 : request.Notes.Trim(),
             BorderColor = user?.ReceiptBorderColor,
             LogoDataUrl = user?.ReceiptLogoDataUrl,
+            FooterDesign = ReceiptFooterDesigns.Normalize(user?.ReceiptFooterDesign),
+            FooterMessage = user?.ReceiptFooterMessage,
+            ShowPaymentBreakdown = user?.ReceiptShowPaymentBreakdown ?? true,
+            ShowTransactionRefs = user?.ReceiptShowTransactionRefs ?? true,
+            ShowQr = user?.ReceiptShowQr ?? true,
+            ShowMemo = user?.ReceiptShowMemo ?? true,
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
@@ -246,6 +253,12 @@ public class ReceiptService(AppDbContext db) : IReceiptService
                 : request.Notes.Trim(),
             BorderColor = user?.ReceiptBorderColor,
             LogoDataUrl = user?.ReceiptLogoDataUrl,
+            FooterDesign = ReceiptFooterDesigns.Normalize(user?.ReceiptFooterDesign),
+            FooterMessage = user?.ReceiptFooterMessage,
+            ShowPaymentBreakdown = user?.ReceiptShowPaymentBreakdown ?? true,
+            ShowTransactionRefs = user?.ReceiptShowTransactionRefs ?? true,
+            ShowQr = user?.ReceiptShowQr ?? true,
+            ShowMemo = user?.ReceiptShowMemo ?? true,
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
@@ -354,5 +367,11 @@ public class ReceiptService(AppDbContext db) : IReceiptService
         r.LogoDataUrl,
         r.ContentHash,
         r.CreatedAt,
-        r.UpdatedAt);
+        r.UpdatedAt,
+        r.FooterDesign,
+        r.FooterMessage,
+        r.ShowPaymentBreakdown,
+        r.ShowTransactionRefs,
+        r.ShowQr,
+        r.ShowMemo);
 }

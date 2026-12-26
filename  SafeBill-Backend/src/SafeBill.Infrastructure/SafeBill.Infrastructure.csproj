@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\SafeBill.Application\SafeBill.Application.csproj" />
@@ -14,6 +14,7 @@
   <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
     <PackageReference Include="Nethereum.Signer" Version="7.1.0" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
     <PackageReference Include="Resend" Version="0.31.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />

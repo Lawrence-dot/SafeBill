@@ -1,58 +1,72 @@
 using System.Text.Json;
+using System.Text;
+using Microsoft.Extensions.Configuration;
+using QRCoder;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using SafeBill.Application.Features.Receipts.DTOs;
+using SafeBill.Application.Features.Receipts;
 
 namespace SafeBill.Infrastructure.Receipts.Services;
 
 public class ReceiptPdfService
 {
-    private const string MutedColor = "#754F44";
-    private const string TextColor = "#3F2A25";
-    private const string LineColor = "#D8C28C";
-    private const string SuccessColor = "#66561B";
-    private const string WarningColor = "#754F44";
-    private const string WarningTint = "#F3E7BE";
-    private const string TrackColor = "#FDD692";
+    private const string MutedColor = "#766D42";
+    private const string TextColor = "#585123";
+    private const string LineColor = "#E3CB96";
+    private const string SuccessColor = "#585123";
+    private const string WarningColor = "#772F1A";
+    private const string WarningTint = "#F9E9C9";
+    private const string TrackColor = "#F2A65A";
 
     // QuestPDF 2026.9+ no longer uses system fonts, so only bundled fonts are safe.
     // Swap this for a mono font family once you deploy a font file with the app.
     private const string MonoFont = "Lato";
+    private readonly string _publicBaseUrl;
+
+    public ReceiptPdfService(IConfiguration configuration)
+    {
+        var configured = configuration["Frontend:PublicUrl"]?.Trim();
+        _publicBaseUrl = string.IsNullOrWhiteSpace(configured)
+            ? "https://safe-bill-3fey.vercel.app"
+            : configured.TrimEnd('/');
+    }
 
     public byte[] Generate(ReceiptResponse r)
     {
         var borderColor = string.IsNullOrWhiteSpace(r.BorderColor)
-            ? "#EC7357"
+            ? "#F58549"
             : r.BorderColor;
 
         var isSettlement = string.Equals(r.Kind, "settlement", StringComparison.OrdinalIgnoreCase);
         var isPartial = !isSettlement && r.Amount < r.InvoiceAmount;
+        var verifyUrl = BuildVerifyUrl(r);
 
         var doc = Document.Create(container =>
         {
             container.Page(page =>
             {
-                page.Size(PageSizes.A5);
-                page.Margin(24);
+                page.Size(PageSizes.A4);
+                page.Margin(48);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(t => t.FontSize(10).FontColor(TextColor));
+                page.DefaultTextStyle(t => t.FontSize(11).FontColor(TextColor));
 
                 page.Content()
                     .Border(2)
                     .BorderColor(borderColor)
-                    .Padding(24)
+                    .Padding(36)
                     .Column(col =>
                     {
                         RenderHeader(col, r, isSettlement, isPartial);
                         if (isPartial) RenderPartialBanner(col);
                         Divider(col);
-                        RenderAmountHero(col, r, isSettlement, isPartial);
+                        RenderAmountHero(col, r, isSettlement, isPartial, verifyUrl);
                         Divider(col);
                         RenderDetails(col, r, isPartial);
                         RenderTransactions(col, r, isSettlement);
                         RenderNotes(col, r);
-                        RenderFooter(col, r, isSettlement, isPartial);
+                        RenderFooter(col, r, isSettlement, isPartial, verifyUrl);
                     });
             });
         });
@@ -69,23 +83,29 @@ public class ReceiptPdfService
             row.RelativeItem().Column(c =>
             {
                 c.Item().Text("SAFEBILL")
-                    .FontSize(9)
+                    .FontSize(11)
                     .FontColor(MutedColor)
                     .LetterSpacing(0.05f);
 
                 c.Item().Text(isSettlement
                         ? "Settlement Receipt"
                         : isPartial ? "Partial Payment Receipt" : "Payment Receipt")
-                    .FontSize(22)
+                    .FontSize(27)
                     .SemiBold();
             });
 
-            row.ConstantItem(140).Column(c =>
+            row.ConstantItem(180).Column(c =>
             {
+                var logo = TryDecodeLogo(r.LogoDataUrl);
+                if (logo is not null)
+                {
+                    c.Item().AlignRight().Height(54).Image(logo).FitArea();
+                }
+
                 c.Item().AlignRight().Text("Receipt no.")
-                    .FontSize(8).FontColor(MutedColor);
+                    .FontSize(11).FontColor(MutedColor);
                 c.Item().AlignRight().Text(r.ReceiptNumber)
-                    .FontFamily(MonoFont).FontSize(10);
+                    .FontFamily(MonoFont).FontSize(11);
             });
         });
     }
@@ -98,7 +118,7 @@ public class ReceiptPdfService
             .Border(1).BorderColor(WarningColor)
             .Padding(8).AlignCenter()
             .Text("PARTIAL PAYMENT — INVOICE NOT YET FULLY PAID")
-            .FontSize(9).SemiBold()
+            .FontSize(11).SemiBold()
             .FontColor(WarningColor).LetterSpacing(0.05f);
     }
 
@@ -107,7 +127,8 @@ public class ReceiptPdfService
         ColumnDescriptor col,
         ReceiptResponse r,
         bool isSettlement,
-        bool isPartial)
+        bool isPartial,
+        string verifyUrl)
     {
         col.Item().Row(row =>
         {
@@ -117,15 +138,29 @@ public class ReceiptPdfService
                 if (isSettlement)
                 {
                     c.Item().PaddingBottom(4).Text("PAID IN FULL")
-                        .FontSize(9).SemiBold()
+                        .FontSize(11).SemiBold()
                         .FontColor(SuccessColor).LetterSpacing(0.1f);
                 }
 
                 c.Item().Text("Amount paid")
-                    .FontSize(9).FontColor(MutedColor);
+                    .FontSize(11).FontColor(MutedColor);
 
                 c.Item().Text($"{r.Amount:N2} {r.Currency}")
-                    .FontFamily(MonoFont).FontSize(26).SemiBold();
+                    .FontFamily(MonoFont).FontSize(32).SemiBold();
+
+                // Optional payment breakdown, matching the on-screen receipt.
+                if (!isSettlement
+                    && r.ShowPaymentBreakdown != false
+                    && r.RelayFee.HasValue
+                    && r.NetAmount.HasValue)
+                {
+                    c.Item().PaddingTop(8)
+                        .Text($"Relay fee: −{r.RelayFee.Value:N2} {r.Currency}")
+                        .FontSize(11).FontColor(MutedColor);
+                    c.Item().PaddingTop(2)
+                        .Text($"Net received: {r.NetAmount.Value:N2} {r.Currency}")
+                        .FontSize(11).SemiBold().FontColor(SuccessColor);
+                }
 
                 // Partial context line
                 if (isPartial)
@@ -135,7 +170,7 @@ public class ReceiptPdfService
                         : 0;
                     c.Item().PaddingTop(4)
                         .Text($"{r.Amount:N2} of {r.InvoiceAmount:N2} {r.Currency} invoice total ({pct:F0}%)")
-                        .FontSize(9).FontColor(MutedColor);
+                        .FontSize(11).FontColor(MutedColor);
 
                     // Progress bar: share of the invoice covered by this payment.
                     var filled = (float)Math.Clamp(pct, 1m, 99m);
@@ -150,18 +185,23 @@ public class ReceiptPdfService
                 if (isSettlement || (!isPartial && r.Amount >= r.InvoiceAmount))
                 {
                     c.Item().PaddingTop(8).Text("PAID")
-                        .FontSize(10).SemiBold()
+                        .FontSize(11).SemiBold()
                         .FontColor(SuccessColor).LetterSpacing(0.1f);
                 }
             });
 
-            row.ConstantItem(120).AlignRight().Column(c =>
+            if (r.ShowQr != false)
             {
-                var logo = TryDecodeLogo(r.LogoDataUrl);
-                if (logo is null) return;
+                row.ConstantItem(140).AlignRight().Column(c =>
+                {
+                    var qr = TryCreateQrPng(verifyUrl);
+                    if (qr is null) return;
 
-                c.Item().Height(70).Image(logo).FitArea();
-            });
+                    c.Item().AlignRight().Width(108).Height(108).Image(qr).FitArea();
+                    c.Item().AlignRight().PaddingTop(4).Text("Scan to verify")
+                        .FontSize(11).FontColor(MutedColor);
+                });
+            }
         });
     }
 
@@ -175,7 +215,7 @@ public class ReceiptPdfService
             if (isPartial)
                 FieldRow(c, "Invoice total", $"{r.InvoiceAmount:N2} {r.Currency}");
             FieldRow(c, "Paid on", r.PaidAt.ToString("yyyy-MM-dd HH:mm 'UTC'"));
-            if (!string.IsNullOrWhiteSpace(r.Memo))
+            if (r.ShowMemo != false && !string.IsNullOrWhiteSpace(r.Memo))
                 FieldRow(c, "For", r.Memo!);
             FieldRow(c, "Destination", r.VaultAddress, mono: true, small: true);
 
@@ -192,15 +232,17 @@ public class ReceiptPdfService
     private static void RenderTransactions(
         ColumnDescriptor col, ReceiptResponse r, bool isSettlement)
     {
+        if (r.ShowTransactionRefs == false) return;
+
         // Single transaction (payment receipt)
         if (!isSettlement && !string.IsNullOrWhiteSpace(r.TxHash))
         {
-            col.Item().PaddingTop(12).Padding(10).Background("#FFF8E3").Column(c =>
+            col.Item().PaddingTop(12).Padding(10).Background("#FFF7E6").Column(c =>
             {
                 c.Item().Text("Transaction")
-                    .FontSize(8).FontColor(MutedColor);
+                    .FontSize(11).FontColor(MutedColor);
                 c.Item().Text(r.TxHash)
-                    .FontFamily(MonoFont).FontSize(8);
+                    .FontFamily(MonoFont).FontSize(11);
             });
             return;
         }
@@ -211,15 +253,15 @@ public class ReceiptPdfService
             var hashes = TryParseTxHashes(r.PaymentTxHashes);
             if (hashes.Count == 0) return;
 
-            col.Item().PaddingTop(12).Padding(10).Background("#FFF8E3").Column(c =>
+            col.Item().PaddingTop(12).Padding(10).Background("#FFF7E6").Column(c =>
             {
                 c.Item().PaddingBottom(4).Text("Payments included in this settlement")
-                    .FontSize(8).FontColor(MutedColor);
+                    .FontSize(11).FontColor(MutedColor);
 
                 foreach (var h in hashes)
                 {
                     c.Item().Text(h)
-                        .FontFamily(MonoFont).FontSize(8);
+                        .FontFamily(MonoFont).FontSize(11);
                 }
             });
         }
@@ -233,9 +275,9 @@ public class ReceiptPdfService
         col.Item().PaddingTop(12).Column(c =>
         {
             c.Item().Text("Notes")
-                .FontSize(8).FontColor(MutedColor);
+                .FontSize(11).FontColor(MutedColor);
             c.Item().PaddingTop(2).Text(r.Notes)
-                .FontSize(10);
+                .FontSize(11);
         });
     }
 
@@ -244,9 +286,22 @@ public class ReceiptPdfService
         ColumnDescriptor col,
         ReceiptResponse r,
         bool isSettlement,
-        bool isPartial)
+        bool isPartial,
+        string verifyUrl)
     {
-        col.Item().PaddingTop(20).LineHorizontal(1).LineColor(LineColor);
+        col.Item().PaddingTop(18).LineHorizontal(1).LineColor(LineColor);
+
+        var footerDesign = ReceiptFooterDesigns.Normalize(r.FooterDesign);
+        if (footerDesign != ReceiptFooterDesigns.None)
+        {
+            var svg = BuildFooterSvg(footerDesign, r.BorderColor);
+            if (svg is not null)
+                col.Item().PaddingTop(10).Height(28).Svg(svg).FitArea();
+        }
+
+        if (!string.IsNullOrWhiteSpace(r.FooterMessage))
+            col.Item().PaddingTop(8).Text(r.FooterMessage)
+                .FontSize(11).Italic();
 
         string footer;
         var invoiceShort = r.InvoiceId.ToString("N")[..8];
@@ -258,7 +313,7 @@ public class ReceiptPdfService
                 $"This settlement receipt confirms that invoice #{invoiceShort} was paid in full — " +
                 $"{r.Amount:N2} {r.Currency} received across {txCount} payment{(txCount == 1 ? "" : "s")}. " +
                 $"Payment was received privately via Hinkal. " +
-                $"Verify authenticity at /verify/{r.ReceiptNumber}.";
+                $"Verify authenticity at {verifyUrl}.";
         }
         else if (isPartial)
         {
@@ -267,24 +322,116 @@ public class ReceiptPdfService
                 $"toward invoice #{invoiceShort} (total {r.InvoiceAmount:N2} {r.Currency}). " +
                 $"This is a partial payment receipt: the invoice is not yet fully paid, " +
                 $"and this receipt does not confirm full payment. " +
-                $"Verify authenticity at /verify/{r.ReceiptNumber}.";
+                $"Verify authenticity at {verifyUrl}.";
         }
         else
         {
             footer =
                 $"This receipt confirms payment of invoice #{invoiceShort}. " +
                 $"Payment was received privately via Hinkal. " +
-                $"Verify authenticity at /verify/{r.ReceiptNumber}.";
+                $"Verify authenticity at {verifyUrl}.";
         }
 
         col.Item().PaddingTop(10).Text(footer)
-            .FontSize(8).FontColor(MutedColor);
+            .FontSize(11).FontColor(MutedColor);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────
+    private string BuildVerifyUrl(ReceiptResponse r) =>
+        $"{_publicBaseUrl}/verify/{Uri.EscapeDataString(r.ReceiptNumber)}";
+
+    private static string? BuildFooterSvg(string design, string? accent)
+    {
+        var color = string.IsNullOrWhiteSpace(accent)
+                    || accent.Length != 7
+                    || accent[0] != '#'
+                    || !accent.Skip(1).All(Uri.IsHexDigit)
+            ? "#F58549"
+            : accent;
+
+        return design switch
+        {
+            ReceiptFooterDesigns.Wave => $"""
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 24">
+                  <path d="M0 16C30 3 60 3 90 16S150 29 180 16S240 3 270 16S305 25 320 13" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+                  <path d="M0 21C35 9 70 9 105 21S175 33 210 21S275 9 320 20" fill="none" stroke="{color}" stroke-width="1.2" stroke-linecap="round" opacity=".4"/>
+                </svg>
+                """,
+            ReceiptFooterDesigns.Arch => $"""
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 24">
+                  <path d="M24 24C70 2 250 2 296 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+                  <path d="M96 24C121 9 199 9 224 24" fill="none" stroke="{color}" stroke-width="1.2" stroke-linecap="round" opacity=".45"/>
+                  <circle cx="160" cy="20" r="2.2" fill="{color}"/>
+                </svg>
+                """,
+            ReceiptFooterDesigns.Dots => BuildDotsSvg(color),
+            ReceiptFooterDesigns.Steps => $"""
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 24">
+                  <path d="M0 22H32V17H64V12H96V7H128V2H192V7H224V12H256V17H288V22H320" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round" opacity=".9"/>
+                  <path d="M0 12H64V7H128V12H192V7H256V12H320" fill="none" stroke="{color}" stroke-width="1.2" stroke-linejoin="round" opacity=".4"/>
+                </svg>
+                """,
+            ReceiptFooterDesigns.Hatch => BuildHatchSvg(color),
+            _ => null,
+        };
+    }
+
+    private static string BuildDotsSvg(string color)
+    {
+        var svg = new StringBuilder();
+        svg.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 24\">");
+
+        for (var row = 0; row < 3; row++)
+        {
+            var y = 6 + row * 8;
+            var radius = row == 1 ? 1.6 : 1.1;
+            var opacity = row == 1 ? ".85" : row == 0 ? ".55" : ".28";
+            var offset = row == 1 ? 16 : 8;
+
+            for (var x = offset; x <= 320 - offset; x += 16)
+            {
+                svg.Append($"<circle cx=\"{x}\" cy=\"{y}\" r=\"{radius}\" fill=\"{color}\" opacity=\"{opacity}\"/>");
+            }
+        }
+
+        svg.Append("</svg>");
+        return svg.ToString();
+    }
+
+    private static string BuildHatchSvg(string color)
+    {
+        var svg = new StringBuilder();
+        svg.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 24\">");
+
+        for (var x = -12; x < 332; x += 12)
+        {
+            var opacity = ((x + 12) / 12) % 3 == 0 ? ".7" : ".3";
+            svg.Append($"<path d=\"M{x} 24L{x + 12} 0\" stroke=\"{color}\" stroke-width=\"1.2\" opacity=\"{opacity}\"/>");
+        }
+
+        svg.Append("</svg>");
+        return svg.ToString();
+    }
+
+    private static byte[]? TryCreateQrPng(string value)
+    {
+        try
+        {
+            using var generator = new QRCodeGenerator();
+            using var data = generator.CreateQrCode(
+                value, QRCodeGenerator.ECCLevel.M);
+            return new PngByteQRCode(data).GetGraphic(10);
+        }
+        catch
+        {
+            // A missing QR must not prevent the receipt itself from generating.
+            return null;
+        }
+    }
+
     private static void Divider(ColumnDescriptor col)
     {
-        col.Item().PaddingVertical(14).LineHorizontal(1).LineColor(LineColor);
+        col.Item().PaddingVertical(13).LineHorizontal(1).LineColor(LineColor);
     }
 
     private static void FieldRow(
@@ -294,14 +441,14 @@ public class ReceiptPdfService
         bool mono = false,
         bool small = false)
     {
-        col.Item().PaddingBottom(6).Row(row =>
+        col.Item().PaddingBottom(8).Row(row =>
         {
-            row.ConstantItem(110).Text(label)
-                .FontSize(9).FontColor(MutedColor);
+            row.ConstantItem(130).Text(label)
+                .FontSize(11).FontColor(MutedColor);
 
             var text = row.RelativeItem().Text(value);
             if (mono) text.FontFamily(MonoFont);
-            text.FontSize(small ? 8 : 10);
+            text.FontSize(small ? 9 : 11);
         });
     }
 

@@ -11,6 +11,11 @@ import { transactionsApi } from '../api/transactions';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { ReceiptFooterArt } from '../components/receipts/ReceiptFooterArt';
+import {
+  RECEIPT_FOOTER_DESIGNS,
+  normalizeFooterDesign,
+} from '../lib/receiptFooterDesigns';
 
 const DEFAULT_BORDER = '#F58549';
 const MAX_LOGO_BYTES = 250_000;
@@ -92,6 +97,12 @@ export function SettingsPage() {
   const [hexInput, setHexInput] = useState(DEFAULT_BORDER);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
+  const [footerDesign, setFooterDesign] = useState('none');
+  const [footerMessage, setFooterMessage] = useState('');
+  const [showPaymentBreakdown, setShowPaymentBreakdown] = useState(true);
+  const [showTransactionRefs, setShowTransactionRefs] = useState(true);
+  const [showQr, setShowQr] = useState(true);
+  const [showMemo, setShowMemo] = useState(true);
   const [receiptSuccess, setReceiptSuccess] = useState<string | null>(null);
   const [savingReceipt, setSavingReceipt] = useState(false);
 
@@ -149,10 +160,17 @@ export function SettingsPage() {
 
     const savedBorder = profile.receiptBorderColor ?? DEFAULT_BORDER;
     const savedLogo = profile.receiptLogoDataUrl ?? null;
+    const savedFooterDesign = normalizeFooterDesign(profile.receiptFooterDesign);
 
     setBorderColor(savedBorder);
     setHexInput(savedBorder);
     setLogoDataUrl(savedLogo);
+    setFooterDesign(savedFooterDesign);
+    setFooterMessage(profile.receiptFooterMessage ?? '');
+    setShowPaymentBreakdown(profile.receiptShowPaymentBreakdown !== false);
+    setShowTransactionRefs(profile.receiptShowTransactionRefs !== false);
+    setShowQr(profile.receiptShowQr !== false);
+    setShowMemo(profile.receiptShowMemo !== false);
 
     if (lastSyncedProfileIdRef.current !== profile.id) {
       setBusinessName(profile.businessName ?? '');
@@ -185,10 +203,22 @@ export function SettingsPage() {
 
   const savedBorder = profile?.receiptBorderColor ?? DEFAULT_BORDER;
   const savedLogo = profile?.receiptLogoDataUrl ?? null;
+  const savedFooterDesign = normalizeFooterDesign(profile?.receiptFooterDesign);
+  const savedFooterMessage = profile?.receiptFooterMessage ?? '';
+  const savedShowPaymentBreakdown = profile?.receiptShowPaymentBreakdown !== false;
+  const savedShowTransactionRefs = profile?.receiptShowTransactionRefs !== false;
+  const savedShowQr = profile?.receiptShowQr !== false;
+  const savedShowMemo = profile?.receiptShowMemo !== false;
 
   const isReceiptDirty =
     borderColor.toUpperCase() !== savedBorder.toUpperCase() ||
-    logoDataUrl !== savedLogo;
+    logoDataUrl !== savedLogo ||
+    footerDesign !== savedFooterDesign ||
+    footerMessage.trim() !== savedFooterMessage ||
+    showPaymentBreakdown !== savedShowPaymentBreakdown ||
+    showTransactionRefs !== savedShowTransactionRefs ||
+    showQr !== savedShowQr ||
+    showMemo !== savedShowMemo;
 
   function applyBorder(color: string) {
     setBorderColor(color);
@@ -234,6 +264,12 @@ export function SettingsPage() {
   function handleResetReceipt() {
     applyBorder(savedBorder);
     setLogoDataUrl(savedLogo);
+    setFooterDesign(savedFooterDesign);
+    setFooterMessage(savedFooterMessage);
+    setShowPaymentBreakdown(savedShowPaymentBreakdown);
+    setShowTransactionRefs(savedShowTransactionRefs);
+    setShowQr(savedShowQr);
+    setShowMemo(savedShowMemo);
     setLogoError(null);
     setReceiptSuccess(null);
 
@@ -289,6 +325,12 @@ export function SettingsPage() {
       await updateProfile.mutateAsync({
         receiptBorderColor: borderColor.toUpperCase(),
         receiptLogoDataUrl: logoDataUrl ?? '',
+        receiptFooterDesign: footerDesign,
+        receiptFooterMessage: footerMessage.trim(),
+        receiptShowPaymentBreakdown: showPaymentBreakdown,
+        receiptShowTransactionRefs: showTransactionRefs,
+        receiptShowQr: showQr,
+        receiptShowMemo: showMemo,
       });
 
       queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -654,6 +696,145 @@ export function SettingsPage() {
                 <div className="border-t border-line" />
 
                 <section className="min-w-0 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-medium">Footer design</h3>
+                    <p className="mt-1 text-xs leading-5 text-text-muted">
+                      Pick one of five decorative SVG marks, or leave the footer
+                      plain. The artwork uses your receipt border colour.
+                    </p>
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label="Receipt footer design"
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                  >
+                    {RECEIPT_FOOTER_DESIGNS.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setFooterDesign(option.id)}
+                        aria-pressed={footerDesign === option.id}
+                        className={`flex min-w-0 cursor-pointer flex-col gap-2 rounded-[14px] border p-3 text-left transition-colors ${
+                          footerDesign === option.id
+                            ? 'border-accent bg-accent/10'
+                            : 'border-line bg-surface hover:border-accent/50'
+                        }`}
+                      >
+                        <span className="flex h-8 w-full items-center justify-center overflow-hidden rounded-sm bg-bg px-1">
+                          {option.id === 'none' ? (
+                            <span className="text-[10px] text-text-muted">
+                              No artwork
+                            </span>
+                          ) : (
+                            <ReceiptFooterArt
+                              design={option.id}
+                              color={borderColor}
+                              className="receipt-footer-art--preview"
+                            />
+                          )}
+                        </span>
+                        <span className="text-xs font-medium">
+                          {option.label}
+                        </span>
+                        <span className="text-[10px] leading-4 text-text-muted">
+                          {option.hint}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <div className="border-t border-line" />
+
+                <section className="min-w-0 space-y-3">
+                  <h3 className="text-sm font-medium">Footer note</h3>
+                  <p className="text-xs leading-5 text-text-muted">
+                    Add a short closing line below the footer design. Leave it
+                    empty to use only the standard receipt text.
+                  </p>
+
+                  <label htmlFor="footer-message" className="app-field-label">
+                    Custom message (optional)
+                  </label>
+                  <textarea
+                    id="footer-message"
+                    rows={2}
+                    maxLength={160}
+                    value={footerMessage}
+                    onChange={(event) => setFooterMessage(event.target.value)}
+                    placeholder="Thank you for your business."
+                    className="resize-y"
+                  />
+                  <p className="text-right text-[10px] text-text-muted">
+                    {footerMessage.length}/160
+                  </p>
+                </section>
+
+                <div className="border-t border-line" />
+
+                <section className="min-w-0 space-y-3">
+                  <h3 className="text-sm font-medium">What appears on the receipt</h3>
+                  <p className="text-xs leading-5 text-text-muted">
+                    Keep the receipt focused. These choices are saved for new
+                    receipts and do not alter receipts already issued.
+                  </p>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {[
+                      {
+                        label: 'Payment breakdown',
+                        hint: 'Gross amount, relay fee and net received.',
+                        checked: showPaymentBreakdown,
+                        onChange: setShowPaymentBreakdown,
+                      },
+                      {
+                        label: 'Transaction references',
+                        hint: 'Transaction hashes and explorer links.',
+                        checked: showTransactionRefs,
+                        onChange: setShowTransactionRefs,
+                      },
+                      {
+                        label: 'Verification QR',
+                        hint: 'QR code and scan-to-verify caption.',
+                        checked: showQr,
+                        onChange: setShowQr,
+                      },
+                      {
+                        label: 'Invoice memo',
+                        hint: 'The “For” description on the receipt.',
+                        checked: showMemo,
+                        onChange: setShowMemo,
+                      },
+                    ].map((option) => (
+                      <label
+                        key={option.label}
+                        className="flex cursor-pointer items-start gap-3 rounded-[14px] border border-line bg-surface p-3.5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={option.checked}
+                          onChange={(event) =>
+                            option.onChange(event.target.checked)
+                          }
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium">
+                            {option.label}
+                          </span>
+                          <span className="mt-1 block text-[10px] leading-4 text-text-muted">
+                            {option.hint}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+
+                <div className="border-t border-line" />
+
+                <section className="min-w-0 space-y-3">
                   <h3 className="text-sm font-medium">Receipt preview</h3>
 
                   <div
@@ -689,6 +870,18 @@ export function SettingsPage() {
                     <p className="mt-5 text-xs text-text-muted">
                       Thank you for your payment.
                     </p>
+
+                    <ReceiptFooterArt
+                      design={footerDesign}
+                      color={borderColor}
+                      className="receipt-footer-art--preview mt-4"
+                    />
+
+                    {footerMessage.trim() && (
+                      <p className="text-xs leading-5">
+                        {footerMessage.trim()}
+                      </p>
+                    )}
                   </div>
                 </section>
 
